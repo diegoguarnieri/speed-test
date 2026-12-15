@@ -7,6 +7,13 @@
     const file = 'speedtest.bin';
     const format = n => n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n).toString();
     let running = false;
+    let phaseBytes = 0;
+    let sampleTimer;
+    let sampleStarted = 0;
+    let sampleDuration = 15;
+    let lastSampleBytes = 0;
+    let lastSampleAt = 0;
+    let chartSamples = [];
 
     function getDeviceType() {
         const ipad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -19,6 +26,61 @@
     function setSpeed(mbps) {
         value.innerHTML = `${format(mbps)}<span>Mbps</span>`;
         gauge.style.setProperty('--progress', `${Math.min(280, Math.max(0, mbps / 500 * 280))}deg`);
+    }
+
+    function recordBytes(count) {
+        if (count > 0) phaseBytes += count;
+    }
+
+    function drawChart() {
+        const width = 300;
+        const height = 66;
+        const max = Math.max(10, ...chartSamples) * 1.12;
+        const points = chartSamples.map((speed, index) => {
+            const x = chartSamples.length < 2 ? width : index / (chartSamples.length - 1) * width;
+            const y = height - Math.min(height, speed / max * height);
+            return [x, y];
+        });
+        const line = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+        $('chartLine').setAttribute('d', line);
+        $('chartArea').setAttribute('d', points.length ? `${line} L${width} ${height} L0 ${height} Z` : '');
+    }
+
+    function startSpeedSampling(label, durationSeconds) {
+        clearInterval(sampleTimer);
+        phaseBytes = 0;
+        lastSampleBytes = 0;
+        chartSamples = [];
+        sampleStarted = performance.now();
+        lastSampleAt = sampleStarted;
+        sampleDuration = durationSeconds;
+        $('liveChart').hidden = false;
+        $('chartLabel').textContent = label;
+        $('chartDuration').textContent = `${durationSeconds} s`;
+        $('chartCurrent').textContent = '0 Mbps';
+        $('chartLine').setAttribute('d', '');
+        $('chartArea').setAttribute('d', '');
+        sampleTimer = setInterval(() => {
+            const now = performance.now();
+            const elapsed = Math.max(0.5, (now - sampleStarted) / 1000);
+            const sampleBytes = phaseBytes - lastSampleBytes;
+            const sampleSeconds = Math.max(0.01, (now - lastSampleAt) / 1000);
+            const instantMbps = sampleBytes * 8 / sampleSeconds / 1e6;
+            lastSampleBytes = phaseBytes;
+            lastSampleAt = now;
+            chartSamples.push(instantMbps);
+            if (chartSamples.length > Math.ceil(sampleDuration * 2) + 1) chartSamples.shift();
+            setSpeed(instantMbps);
+            $('chartCurrent').textContent = `${format(instantMbps)} Mbps`;
+            if (label === 'UPLOAD SPEED') $('uploadPreview').textContent = `${format(instantMbps)} Mbps`;
+            $('progressBar').style.width = `${Math.min(99, elapsed / sampleDuration * 100)}%`;
+            drawChart();
+        }, 500);
+    }
+
+    function stopSpeedSampling() {
+        clearInterval(sampleTimer);
+        sampleTimer = undefined;
     }
 
     async function latencyProbe() {
@@ -60,14 +122,13 @@
                     if (!reader) {
                         const data = await response.arrayBuffer();
                         bytes += data.byteLength;
+                        recordBytes(data.byteLength);
                     } else {
                         while (true) {
                             const { done, value: chunk } = await reader.read();
                             if (done) break;
                             bytes += chunk.byteLength;
-                            const elapsed = (performance.now() - started) / 1000;
-                            setSpeed(bytes * 8 / Math.max(elapsed, .01) / 1e6);
-                            $('progressBar').style.width = `${Math.min(99, elapsed / durationSeconds * 100)}%`;
+                            recordBytes(chunk.byteLength);
                             await new Promise(requestAnimationFrame);
                         }
                     }
@@ -99,7 +160,7 @@
     function timedUpload(durationSeconds, extended, deviceType) {
         return new Promise((resolve, reject) => {
             const mobile = deviceType === 'mobile';
-            const threadCount = 6;
+            const threadCount = mobile ? 3 : 6;
             const uploadBytes = (extended ? 8 : 4) * 1024 * 1024 / (mobile ? 2 : 1);
             const payloads = Array.from({ length: threadCount }, () => {
                 const payload = new Uint8Array(uploadBytes);
@@ -114,11 +175,14 @@
             const activeXhrs = new Set();
             let settled = false;
             let stopping = false;
+            let stoppedAt = 0;
+            let stopFallback;
             const finish = () => {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
-                resolve({ bytes, seconds: (performance.now() - started) / 1000, threads: threadCount });
+                clearTimeout(stopFallback);
+                resolve({ bytes, seconds: ((stoppedAt || performance.now()) - started) / 1000, threads: threadCount });
             };
             const fail = error => {
                 if (settled) return;
@@ -130,11 +194,15 @@
             const stop = () => {
                 if (stopping || settled) return;
                 stopping = true;
+                stoppedAt = performance.now();
                 if (activeXhrs.size === 0) {
                     finish();
                     return;
                 }
-                for (const xhr of Array.from(activeXhrs)) xhr.abort();
+                stopFallback = setTimeout(() => {
+                    for (const xhr of Array.from(activeXhrs)) xhr.abort();
+                    setTimeout(finish, 250);
+                }, 5000);
             };
             const timer = setTimeout(stop, durationMs);
 
@@ -150,12 +218,7 @@
                 const countSent = loaded => {
                     const delta = Math.max(0, loaded - counted);
                     counted = Math.max(counted, loaded);
-                    bytes += delta;
-                    const elapsed = (performance.now() - started) / 1000;
-                    const current = bytes * 8 / Math.max(elapsed, .01) / 1e6;
-                    setSpeed(current);
-                    $('uploadPreview').textContent = `${format(current)} Mbps`;
-                    $('progressBar').style.width = `${Math.min(99, elapsed / durationSeconds * 100)}%`;
+                    recordBytes(delta);
                 };
                 xhr.open('POST', '/upload');
                 xhr.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -163,9 +226,10 @@
                     $('testMetric').textContent = 'UPLOAD SPEED';
                     status.textContent = 'MEASURING UPLOAD';
                     $('speedSub').textContent = 'Upload speed';
-                    if (event.lengthComputable) countSent(event.loaded);
+                    countSent(event.loaded);
                 };
                 xhr.onerror = () => fail(new Error('Upload failed. Check the Nginx upload endpoint.'));
+                xhr.ontimeout = () => fail(new Error('Upload timed out before the server confirmed the request.'));
                 xhr.onabort = () => {
                     activeXhrs.delete(xhr);
                     if (stopping && activeXhrs.size === 0) finish();
@@ -173,6 +237,7 @@
                 xhr.onload = () => {
                     activeXhrs.delete(xhr);
                     if (xhr.status < 200 || xhr.status >= 300) return fail(new Error(`Upload endpoint returned HTTP ${xhr.status}`));
+                    bytes += payload.byteLength;
                     countSent(payload.byteLength);
                     if (stopping) {
                         if (activeXhrs.size === 0) finish();
@@ -196,6 +261,7 @@
         button.innerHTML = 'Measuring… <span>· · ·</span>';
         $('againButton').hidden = true;
         $('progressBar').style.width = '4%';
+        $('liveChart').hidden = true;
         $('testMetric').textContent = 'DOWNLOAD SPEED';
         status.textContent = 'CHECKING LATENCY';
         value.innerHTML = `—<span>Mbps</span>`;
@@ -209,7 +275,9 @@
             const probe = await fetch(`${file}?size=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
             if (!probe.ok) throw new Error('Could not reach the test file.');
             const durationSeconds = extended ? 30 : 15;
+            startSpeedSampling('DOWNLOAD SPEED', durationSeconds);
             const download = await timedDownload(durationSeconds);
+            stopSpeedSampling();
             const totalBytes = download.bytes;
             const totalSeconds = download.seconds;
             const final = totalBytes * 8 / totalSeconds / 1e6;
@@ -217,7 +285,9 @@
             status.textContent = 'MEASURING UPLOAD';
             $('speedSub').textContent = 'Upload speed';
             $('progressBar').style.width = '0%';
+            startSpeedSampling('UPLOAD SPEED', durationSeconds);
             const upload = await timedUpload(durationSeconds, extended, deviceType);
+            stopSpeedSampling();
             const uploadMbps = upload.bytes * 8 / upload.seconds / 1e6;
             $('uploadPreview').textContent = `${format(uploadMbps)} Mbps`;
             setSpeed(uploadMbps);
@@ -240,10 +310,11 @@
             };
             status.textContent = 'SAVING RESULT';
             const saved = await saveResult(result);
-            const params = new URLSearchParams({ down: format(final), up: format(uploadMbps), latency: latency == null ? '—' : Math.round(latency), jitter: jitter == null ? '—' : Math.round(jitter), bytes: totalBytes, seconds: totalSeconds.toFixed(2), downloadThreads: download.threads, upbytes: upload.bytes, upseconds: upload.seconds.toFixed(2), threads: upload.threads, host: location.host || 'local preview', saved: saved ? '1' : '0' });
+            const params = new URLSearchParams({ down: final.toFixed(2), up: uploadMbps.toFixed(2), latency: latency == null ? '—' : Math.round(latency), jitter: jitter == null ? '—' : Math.round(jitter), bytes: totalBytes, seconds: totalSeconds.toFixed(2), downloadThreads: download.threads, upbytes: upload.bytes, upseconds: upload.seconds.toFixed(2), threads: upload.threads, host: location.host || 'local preview', saved: saved ? '1' : '0' });
             // The URL fragment stays in the browser and is not included in the HTTP request.
             location.href = `result.html#${params.toString()}`;
         } catch (error) {
+            stopSpeedSampling();
             status.textContent = 'TEST COULD NOT COMPLETE';
             value.innerHTML = `—<span>Mbps</span>`;
             $('speedSub').textContent = error.message || 'Check the Nginx setup and try again.';
