@@ -9,6 +9,7 @@
     const bytes = Number(get('bytes'));
     document.getElementById('bytes').textContent = Number.isFinite(bytes) ? `${(bytes / 1048576).toFixed(1)} MiB` : '—';
     document.getElementById('duration').textContent = `${get('seconds')} s`;
+    document.getElementById('downloadThreads').textContent = get('downloadThreads');
     const upbytes = Number(get('upbytes'));
     document.getElementById('upbytes').textContent = Number.isFinite(upbytes) ? `${(upbytes / 1048576).toFixed(1)} MiB` : '—';
     document.getElementById('upduration').textContent = `${get('upseconds')} s`;
@@ -16,7 +17,7 @@
     const saveStatus = document.getElementById('saveStatus');
     const saved = p.get('saved') === '1';
     saveStatus.textContent = saved
-        ? 'Result metrics saved to this server’s SQLite database.'
+            ? 'Result metrics saved to this server’s SQLite database.'
         : 'The test finished, but the result could not be saved to the database.';
     saveStatus.classList.toggle('save-failed', !saved);
 })();

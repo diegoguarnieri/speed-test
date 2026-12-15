@@ -10,7 +10,7 @@
 ## Privacy and data handling
 
 - Do not add analytics, telemetry, or cookies.
-- The user has requested SQLite persistence. Store only measured results, server-generated timestamp, the mobile/desktop category, and upload stream count. Do not persist client IP addresses or full user-agent strings.
+- The user has requested SQLite persistence. Store only measured results, server-generated timestamp, the mobile/desktop category, and download/upload stream counts. Do not persist client IP addresses or full user-agent strings.
 - Upload payloads must remain random test bytes. They are sent only to `/upload` and must not be retained as results or written into a permanent file.
 - Save a test's metrics through the same-origin `/api/results` endpoint. Keep the SQLite service bound to localhost and its database outside the public web root.
 - Put values needed by the result page in the browser URL fragment, not the URL query string.
@@ -20,7 +20,7 @@
 ## Nginx deployment
 
 - `speed-test-site.conf` is a site configuration included from Nginx's `sites-enabled` directory. The loopback upload sink and public virtual host run in the same Nginx process.
-- Keep the upload body limits and buffers in both the public `/upload` location and the loopback receiver aligned with the largest browser upload payload. The current maximum is 16 MiB.
+- Keep the upload body limits and buffers in both the public `/upload` location and the loopback receiver aligned with the largest browser upload payload. The current maximum is 8 MiB per request; Nginx allows 16 MiB.
 - Keep `/speedtest.bin` uncompressed and uncached. It is a generated 8 MiB random payload and should not be committed.
 - If changing transfer sizes, test durations, or endpoint paths, update the browser code, Nginx configuration, and README together.
 

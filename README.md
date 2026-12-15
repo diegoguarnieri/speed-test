@@ -4,9 +4,9 @@ A browser-based download and upload speed test served by Nginx. A small localhos
 
 ## Privacy and measurement scope
 
-The test measures download speed and request latency/jitter between the browser and the Nginx host serving this site. A standard run measures download and upload for at least 15 seconds each. Extended runs measure each direction for at least 30 seconds. During each phase, the browser repeats downloads until the time is reached. Desktop uploads use one 8 MiB request stream (16 MiB for Extended); mobile uploads use three concurrent 4 MiB streams (8 MiB for Extended) to reduce per-request overhead and improve utilization on higher-latency links. Nginx buffers uploads and proxies them to a localhost-only Nginx location that returns an empty 200 response. It does not retain the payload as a result.
+The test measures download speed and request latency/jitter between the browser and the Nginx host serving this site. A standard run measures download and upload for at least 15 seconds each. Extended runs measure each direction for at least 30 seconds. Both directions use six concurrent streams, matching OpenSpeedTest's default thread count. Desktop uploads use 4 MiB requests (8 MiB for Extended); mobile uploads use 2 MiB requests (4 MiB for Extended) to limit per-request memory while keeping six streams active. Nginx buffers uploads and proxies them to a localhost-only Nginx location that returns an empty 200 response. It does not retain the payload as a result.
 
-Each completed test stores its timestamp, speed, latency, jitter, byte counts, durations, Extended setting, a mobile/desktop label, and upload stream count in SQLite. It does not store the client's IP address or full user-agent. The `/upload` and `/api/results` routes have access logging disabled; ordinary static requests follow the global Nginx logging configuration. The upload buffer is configured for up to 16 MiB per request.
+Each completed test stores its timestamp, speed, latency, jitter, byte counts, durations, Extended setting, a mobile/desktop label, and both stream counts in SQLite. It does not store the client's IP address or full user-agent. The `/upload` and `/api/results` routes have access logging disabled; ordinary static requests follow the global Nginx logging configuration. The upload buffer is configured for up to 16 MiB per request.
 
 The test file is hosted on the same server, so results reflect the path to this Nginx host and its capacity. For a representative ISP result, the host should have enough bandwidth and be geographically appropriate for its users.
 
@@ -52,7 +52,7 @@ The test file location disables gzip and caching. If a reverse proxy or CDN sits
 Inspect saved rows with the system SQLite CLI:
 
 ```sh
-sqlite3 /var/lib/speed-test/results.sqlite3 'SELECT created_at, device_type, download_mbps, upload_mbps FROM test_results ORDER BY id DESC LIMIT 20;'
+sqlite3 /var/lib/speed-test/results.sqlite3 'SELECT created_at, device_type, download_mbps, upload_mbps, download_threads, upload_threads FROM test_results ORDER BY id DESC LIMIT 20;'
 ```
 
 ## Pages

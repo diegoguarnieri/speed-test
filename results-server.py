@@ -15,6 +15,24 @@ HOST = "127.0.0.1"
 PORT = 8082
 MAX_BODY_BYTES = 4096
 DATABASE_PATH = Path(os.environ.get("SPEEDTEST_DB_PATH", "/var/lib/speed-test/results.sqlite3"))
+SCHEMA = """
+    CREATE TABLE test_results (
+        id INTEGER PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        download_mbps REAL NOT NULL,
+        upload_mbps REAL NOT NULL,
+        latency_ms REAL,
+        jitter_ms REAL,
+        downloaded_bytes INTEGER NOT NULL,
+        uploaded_bytes INTEGER NOT NULL,
+        download_seconds REAL NOT NULL,
+        upload_seconds REAL NOT NULL,
+        extended INTEGER NOT NULL CHECK (extended IN (0, 1)),
+        device_type TEXT NOT NULL CHECK (device_type IN ('mobile', 'desktop')),
+        download_threads INTEGER NOT NULL CHECK (download_threads BETWEEN 1 AND 6),
+        upload_threads INTEGER NOT NULL CHECK (upload_threads BETWEEN 1 AND 6)
+    )
+"""
 
 
 def open_database():
@@ -27,26 +45,37 @@ def initialize_database():
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open_database() as connection:
         connection.execute("PRAGMA journal_mode = WAL")
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS test_results (
-                id INTEGER PRIMARY KEY,
-                created_at TEXT NOT NULL,
-                download_mbps REAL NOT NULL,
-                upload_mbps REAL NOT NULL,
-                latency_ms REAL,
-                jitter_ms REAL,
-                downloaded_bytes INTEGER NOT NULL,
-                uploaded_bytes INTEGER NOT NULL,
-                download_seconds REAL NOT NULL,
-                upload_seconds REAL NOT NULL,
-                extended INTEGER NOT NULL CHECK (extended IN (0, 1)),
-                device_type TEXT NOT NULL CHECK (device_type IN ('mobile', 'desktop')),
-                upload_threads INTEGER NOT NULL CHECK (upload_threads BETWEEN 1 AND 4)
-            );
-            CREATE INDEX IF NOT EXISTS test_results_created_at
-                ON test_results (created_at DESC);
-            """
+        table = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'test_results'"
+        ).fetchone()
+        if table is None:
+            connection.executescript(SCHEMA)
+        else:
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(test_results)")}
+            if "upload_threads BETWEEN 1 AND 4" in (table[0] or ""):
+                connection.execute("DROP INDEX IF EXISTS test_results_created_at")
+                connection.execute("ALTER TABLE test_results RENAME TO test_results_old")
+                connection.executescript(SCHEMA)
+                download_threads = "download_threads" if "download_threads" in columns else "1"
+                connection.execute(
+                    f"""
+                    INSERT INTO test_results (
+                        id, created_at, download_mbps, upload_mbps, latency_ms, jitter_ms,
+                        downloaded_bytes, uploaded_bytes, download_seconds, upload_seconds,
+                        extended, device_type, download_threads, upload_threads
+                    ) SELECT id, created_at, download_mbps, upload_mbps, latency_ms, jitter_ms,
+                        downloaded_bytes, uploaded_bytes, download_seconds, upload_seconds,
+                        extended, device_type, {download_threads}, upload_threads
+                    FROM test_results_old
+                    """
+                )
+                connection.execute("DROP TABLE test_results_old")
+            elif "download_threads" not in columns:
+                connection.execute(
+                    "ALTER TABLE test_results ADD COLUMN download_threads INTEGER NOT NULL DEFAULT 1"
+                )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS test_results_created_at ON test_results (created_at DESC)"
         )
 
 
@@ -77,9 +106,12 @@ def validate_result(data):
     if not isinstance(extended, bool):
         raise ValueError("extended")
 
-    upload_threads = number(data, "upload_threads", 4, integer=True)
+    upload_threads = number(data, "upload_threads", 6, integer=True)
     if upload_threads < 1:
         raise ValueError("upload_threads")
+    download_threads = number(data, "download_threads", 6, integer=True)
+    if download_threads < 1:
+        raise ValueError("download_threads")
 
     return (
         datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -93,6 +125,7 @@ def validate_result(data):
         number(data, "upload_seconds", 600),
         int(extended),
         device_type,
+        download_threads,
         upload_threads,
     )
 
@@ -136,8 +169,8 @@ class ResultsHandler(BaseHTTPRequestHandler):
                     INSERT INTO test_results (
                         created_at, download_mbps, upload_mbps, latency_ms, jitter_ms,
                         downloaded_bytes, uploaded_bytes, download_seconds, upload_seconds,
-                        extended, device_type, upload_threads
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        extended, device_type, download_threads, upload_threads
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     values,
                 )

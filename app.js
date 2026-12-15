@@ -39,15 +39,22 @@
     async function timedDownload(durationSeconds) {
         const started = performance.now();
         const durationMs = durationSeconds * 1000;
+        const threadCount = 6;
         let bytes = 0;
         let requestIndex = 0;
-        let activeController;
-        const abortTimer = setTimeout(() => activeController?.abort(), durationMs);
-        try {
-            while (performance.now() - started < durationMs) {
-                activeController = new AbortController();
+        let stopping = false;
+        const activeControllers = new Set();
+        const abortTimer = setTimeout(() => {
+            stopping = true;
+            for (const controller of activeControllers) controller.abort();
+        }, durationMs);
+
+        async function downloadWorker() {
+            while (!stopping) {
+                const controller = new AbortController();
+                activeControllers.add(controller);
                 try {
-                    const response = await fetch(`${file}?sample=${Date.now()}-${requestIndex++}`, { cache: 'no-store', signal: activeController.signal });
+                    const response = await fetch(`${file}?sample=${Date.now()}-${requestIndex++}`, { cache: 'no-store', signal: controller.signal });
                     if (!response.ok) throw new Error(`Test file returned HTTP ${response.status}`);
                     const reader = response.body?.getReader();
                     if (!reader) {
@@ -65,21 +72,35 @@
                         }
                     }
                 } catch (error) {
-                    if (!activeController.signal.aborted) throw error;
+                    if (!controller.signal.aborted) {
+                        stopping = true;
+                        for (const activeController of activeControllers) activeController.abort();
+                        throw error;
+                    }
+                } finally {
+                    activeControllers.delete(controller);
                 }
             }
+        }
+
+        try {
+            await Promise.all(Array.from({ length: threadCount }, () => downloadWorker()));
+        } catch (error) {
+            stopping = true;
+            for (const controller of activeControllers) controller.abort();
+            throw error;
         } finally {
             clearTimeout(abortTimer);
         }
         const seconds = (performance.now() - started) / 1000;
-        return { bytes, seconds };
+        return { bytes, seconds, threads: threadCount };
     }
 
     function timedUpload(durationSeconds, extended, deviceType) {
         return new Promise((resolve, reject) => {
             const mobile = deviceType === 'mobile';
-            const threadCount = mobile ? 3 : 1;
-            const uploadBytes = (extended ? 16 : 8) * 1024 * 1024 / (mobile ? 2 : 1);
+            const threadCount = 6;
+            const uploadBytes = (extended ? 8 : 4) * 1024 * 1024 / (mobile ? 2 : 1);
             const payloads = Array.from({ length: threadCount }, () => {
                 const payload = new Uint8Array(uploadBytes);
                 for (let offset = 0; offset < payload.length; offset += 65536) {
@@ -214,11 +235,12 @@
                 upload_seconds: upload.seconds,
                 extended,
                 device_type: deviceType,
+                download_threads: download.threads,
                 upload_threads: upload.threads
             };
             status.textContent = 'SAVING RESULT';
             const saved = await saveResult(result);
-            const params = new URLSearchParams({ down: format(final), up: format(uploadMbps), latency: latency == null ? '—' : Math.round(latency), jitter: jitter == null ? '—' : Math.round(jitter), bytes: totalBytes, seconds: totalSeconds.toFixed(2), upbytes: upload.bytes, upseconds: upload.seconds.toFixed(2), threads: upload.threads, host: location.host || 'local preview', saved: saved ? '1' : '0' });
+            const params = new URLSearchParams({ down: format(final), up: format(uploadMbps), latency: latency == null ? '—' : Math.round(latency), jitter: jitter == null ? '—' : Math.round(jitter), bytes: totalBytes, seconds: totalSeconds.toFixed(2), downloadThreads: download.threads, upbytes: upload.bytes, upseconds: upload.seconds.toFixed(2), threads: upload.threads, host: location.host || 'local preview', saved: saved ? '1' : '0' });
             // The URL fragment stays in the browser and is not included in the HTTP request.
             location.href = `result.html#${params.toString()}`;
         } catch (error) {
