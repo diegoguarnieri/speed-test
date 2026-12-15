@@ -5,7 +5,6 @@
   const status = $('status');
   const value = $('speedValue');
   const file = 'speedtest.bin';
-  const uploadBytes = 8 * 1024 * 1024;
   const format = n => n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n).toString();
   let running = false;
 
@@ -54,8 +53,9 @@
     return { bytes, seconds: (performance.now() - started) / 1000 };
   }
 
-  function uploadSample() {
+  function uploadSample(extended) {
     return new Promise((resolve, reject) => {
+      const uploadBytes = (extended ? 16 : 8) * 1024 * 1024;
       const payload = new Uint8Array(uploadBytes);
       for (let offset = 0; offset < payload.length; offset += 65536) {
         crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, payload.length)));
@@ -85,6 +85,8 @@
   async function run() {
     if (running) return;
     running = true;
+    const extended = $('extendedTest').checked;
+    $('extendedTest').disabled = true;
     button.disabled = true;
     button.innerHTML = 'Measuring… <span>· · ·</span>';
     $('againButton').hidden = true;
@@ -104,7 +106,8 @@
       const probe = await fetch(`${file}?size=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
       if (!probe.ok) throw new Error('Could not reach the test file.');
       const size = Number(probe.headers.get('content-length')) || 8 * 1024 * 1024;
-      for (let i = 0; i < 3; i++) results.push(await downloadSample(i, size * 3));
+      const samples = extended ? 6 : 3;
+      for (let i = 0; i < samples; i++) results.push(await downloadSample(i, size * samples));
       const totalBytes = results.reduce((n, r) => n + r.bytes, 0);
       const totalSeconds = results.reduce((n, r) => n + r.seconds, 0);
       const final = totalBytes * 8 / totalSeconds / 1e6;
@@ -112,7 +115,7 @@
       status.textContent = 'MEASURING UPLOAD';
       $('speedSub').textContent = 'Upload speed';
       $('progressBar').style.width = '0%';
-      const upload = await uploadSample();
+      const upload = await uploadSample(extended);
       const uploadMbps = upload.bytes * 8 / upload.seconds / 1e6;
       $('uploadPreview').textContent = `${format(uploadMbps)} Mbps`;
       setSpeed(uploadMbps);
@@ -129,6 +132,7 @@
       $('progressBar').style.width = '0%';
     } finally {
       running = false;
+      $('extendedTest').disabled = false;
       button.disabled = false;
       button.innerHTML = 'Start test <span>→</span>';
       $('againButton').hidden = false;
