@@ -7,7 +7,7 @@
 - The standard test measures download and upload for at least 15 seconds per direction. The optional Extended test measures each direction for at least 30 seconds.
 - Download and upload measurements target the same origin that serves the site.
 - Download uses six concurrent streams. Upload uses six desktop streams and three mobile streams; count only upload requests that receive a successful server response in the final total.
-- The live area chart samples transfer progress every 0.5 seconds. Keep its timing tied to actual elapsed time so a throttled mobile browser does not inflate the displayed sample rate.
+- The live area chart samples transfer progress every 0.3 seconds. Keep its timing tied to actual elapsed time so a throttled mobile browser does not inflate the displayed sample rate.
 
 ## Privacy and data handling
 

@@ -35,15 +35,16 @@
     function drawChart() {
         const width = 300;
         const height = 66;
-        const max = Math.max(10, ...chartSamples) * 1.12;
-        const points = chartSamples.map((speed, index) => {
-            const x = chartSamples.length < 2 ? width : index / (chartSamples.length - 1) * width;
-            const y = height - Math.min(height, speed / max * height);
+        const max = Math.max(10, ...chartSamples.map(sample => sample.speed)) * 1.12;
+        const points = chartSamples.map(sample => {
+            const x = Math.min(width, sample.elapsed / sampleDuration * width);
+            const y = height - Math.min(height, sample.speed / max * height);
             return [x, y];
         });
         const line = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+        const lastX = points.length ? points[points.length - 1][0] : 0;
         $('chartLine').setAttribute('d', line);
-        $('chartArea').setAttribute('d', points.length ? `${line} L${width} ${height} L0 ${height} Z` : '');
+        $('chartArea').setAttribute('d', points.length ? `${line} L${lastX.toFixed(1)} ${height} L0 ${height} Z` : '');
     }
 
     function startSpeedSampling(label, durationSeconds) {
@@ -54,6 +55,7 @@
         sampleStarted = performance.now();
         lastSampleAt = sampleStarted;
         sampleDuration = durationSeconds;
+        chartSamples.push({ elapsed: 0, speed: 0 });
         $('liveChart').hidden = false;
         $('chartLabel').textContent = label;
         $('chartDuration').textContent = `${durationSeconds} s`;
@@ -68,14 +70,14 @@
             const instantMbps = sampleBytes * 8 / sampleSeconds / 1e6;
             lastSampleBytes = phaseBytes;
             lastSampleAt = now;
-            chartSamples.push(instantMbps);
-            if (chartSamples.length > Math.ceil(sampleDuration * 2) + 1) chartSamples.shift();
+            chartSamples.push({ elapsed: (now - sampleStarted) / 1000, speed: instantMbps });
+            if (chartSamples.length > Math.ceil(sampleDuration / 0.3) + 1) chartSamples.shift();
             setSpeed(instantMbps);
             $('chartCurrent').textContent = `${format(instantMbps)} Mbps`;
             if (label === 'UPLOAD SPEED') $('uploadPreview').textContent = `${format(instantMbps)} Mbps`;
             $('progressBar').style.width = `${Math.min(99, elapsed / sampleDuration * 100)}%`;
             drawChart();
-        }, 500);
+        }, 300);
     }
 
     function stopSpeedSampling() {

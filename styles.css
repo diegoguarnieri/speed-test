@@ -16,10 +16,15 @@ body {
     background:radial-gradient(ellipse at 70% 28%,#103651 0,transparent 43%),linear-gradient(135deg,#071b2d,#061624 75%);
     color:var(--ink)
 }
+.home-document {
+    height:100%;
+    overflow:hidden
+}
 .home-page {
     height:100vh;
     height:100svh;
     overflow:hidden;
+    overscroll-behavior:none;
     display:grid;
     grid-template-rows:auto minmax(0,1fr) auto
 }
