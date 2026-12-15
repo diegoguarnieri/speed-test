@@ -87,12 +87,27 @@
 
     async function latencyProbe() {
         const times = [];
-        for (let i = 0; i < 7; i++) {
+        let failedProbes = 0;
+        for (let i = 0; i < 5; i++) {
+            status.textContent = `CHECKING LATENCY ${i + 1}/5`;
             const start = performance.now();
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 750);
             try {
-                await fetch(`${file}?ping=${Date.now()}-${i}`, { method: 'HEAD', cache: 'no-store' });
+                const response = await fetch(`${file}?ping=${Date.now()}-${i}`, {
+                    method: 'HEAD',
+                    cache: 'no-store',
+                    signal: controller.signal
+                });
+                if (!response.ok) continue;
                 times.push(performance.now() - start);
-            } catch { /* download attempt below will show a useful error */ }
+            } catch {
+                // Latency is optional; continue to the download check if this probe stalls.
+                failedProbes++;
+                if (failedProbes >= 2) break;
+            } finally {
+                clearTimeout(timeout);
+            }
         }
         times.sort((a, b) => a - b);
         const median = times.length ? times[Math.floor(times.length / 2)] : null;
@@ -267,14 +282,27 @@
         $('testMetric').textContent = 'DOWNLOAD SPEED';
         status.textContent = 'CHECKING LATENCY';
         value.innerHTML = `—<span>Mbps</span>`;
-        const { latency, jitter } = await latencyProbe();
-        if (latency != null) {
-            $('latencyValue').innerHTML = `${Math.round(latency)} <small>ms</small>`;
-            $('jitterValue').innerHTML = `${Math.round(jitter)} <small>ms</small>`;
-        }
-        status.textContent = 'MEASURING DOWNLOAD';
         try {
-            const probe = await fetch(`${file}?size=${Date.now()}`, { method: 'HEAD', cache: 'no-store' });
+            const { latency, jitter } = await latencyProbe();
+            if (latency != null) {
+                $('latencyValue').innerHTML = `${Math.round(latency)} <small>ms</small>`;
+                $('jitterValue').innerHTML = `${Math.round(jitter)} <small>ms</small>`;
+            }
+            status.textContent = 'MEASURING DOWNLOAD';
+            const probeController = new AbortController();
+            const probeTimeout = setTimeout(() => probeController.abort(), 4000);
+            let probe;
+            try {
+                probe = await fetch(`${file}?size=${Date.now()}`, {
+                    method: 'HEAD',
+                    cache: 'no-store',
+                    signal: probeController.signal
+                });
+            } catch {
+                throw new Error('The server did not respond to the test-file check.');
+            } finally {
+                clearTimeout(probeTimeout);
+            }
             if (!probe.ok) throw new Error('Could not reach the test file.');
             const durationSeconds = extended ? 30 : 15;
             startSpeedSampling('DOWNLOAD SPEED', durationSeconds);
