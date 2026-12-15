@@ -1,0 +1,20 @@
+[Unit]
+Description=Northstar speed test results API
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/speed-test
+Environment=SPEEDTEST_DB_PATH=/var/lib/speed-test/results.sqlite3
+ExecStart=/usr/bin/python3 /opt/speed-test/results-server.py
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/speed-test
+
+[Install]
+WantedBy=multi-user.target

@@ -17,9 +17,9 @@
     </header>
     <main class="shell">
         <section class="intro">
-            <p class="eyebrow"><span class="live-dot"></span> PRIVATE BY DESIGN</p>
+            <p class="eyebrow"><span class="live-dot"></span> NO ACCOUNT REQUIRED</p>
             <h1>Your connection,<br><span>in real time.</span></h1>
-            <p class="lede">A simple read on how fast your connection can receive data. Nothing about your result is stored.</p>
+            <p class="lede">A clear measure of your download and upload speeds. Results are saved on this test server.</p>
         </section>
         <section class="test-card" aria-label="Speed test">
             <div class="test-head"><div><span class="label" id="testMetric">DOWNLOAD SPEED</span><div class="server-line"><span class="server-dot"></span> This server <span class="divider">·</span> <span id="serverHost">same origin</span></div></div><a class="icon-link" href="debug.html" aria-label="Open diagnostics">⌘</a></div>
@@ -33,7 +33,7 @@
             <div class="stats-row"><div><span class="stat-label">LATENCY</span><strong id="latencyValue">— <small>ms</small></strong></div><div><span class="stat-label">JITTER</span><strong id="jitterValue">— <small>ms</small></strong></div><div><span class="stat-label">UPLOAD</span><strong id="uploadPreview" class="na">— Mbps</strong></div></div>
             <div class="progress-track"><div id="progressBar"></div></div>
         </section>
-        <div class="privacy-note"><span class="lock">◈</span><span><strong>Upload bytes are random and discarded after measurement.</strong><br>No accounts or saved results. <a href="debug.html">See what we measure</a></span></div>
+        <div class="privacy-note"><span class="lock">◈</span><span><strong>Only test metrics and device class go in the results database.</strong><br>Network request logs follow the server’s Nginx settings. <a href="debug.html">See diagnostics</a></span></div>
     </main>
     <footer><span>Built for a clear signal.</span><span>Runs entirely in your browser <i>✳</i></span></footer>
 </body>

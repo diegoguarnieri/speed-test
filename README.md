@@ -1,14 +1,16 @@
 # Northstar speed test
 
-A browser-based download and upload speed test served by Nginx, with no application server. There are no analytics, cookies, or result history. The diagnostics page reads details from browser APIs and can copy them locally to the clipboard.
+A browser-based download and upload speed test served by Nginx. A small localhost-only Python service stores test metrics in SQLite; Python's standard library is sufficient. There are no analytics or cookies. The diagnostics page reads browser details locally and copies them only when requested.
 
 ## Privacy and measurement scope
 
-The test measures download speed and request latency/jitter between the browser and the Nginx host serving this site. A standard run measures download and upload for at least 15 seconds each. Extended runs measure each direction for at least 30 seconds. During each phase, the browser repeats downloads or 8 MiB uploads until the time is reached; extended uploads use 16 MiB requests. Nginx buffers the upload and proxies it to a localhost-only Nginx location that returns an empty 200 response. Both Nginx locations allow the full 16 MiB extended request. No application server handles the request, and the payload is not retained as a result. The configured 16 MiB body buffer can use up to that much memory per concurrent upload. Access logging is disabled for `/upload`; other normal web requests may still be logged according to the server's configuration.
+The test measures download speed and request latency/jitter between the browser and the Nginx host serving this site. A standard run measures download and upload for at least 15 seconds each. Extended runs measure each direction for at least 30 seconds. During each phase, the browser repeats downloads until the time is reached. Desktop uploads use one 8 MiB request stream (16 MiB for Extended); mobile uploads use three concurrent 4 MiB streams (8 MiB for Extended) to reduce per-request overhead and improve utilization on higher-latency links. Nginx buffers uploads and proxies them to a localhost-only Nginx location that returns an empty 200 response. It does not retain the payload as a result.
+
+Each completed test stores its timestamp, speed, latency, jitter, byte counts, durations, Extended setting, a mobile/desktop label, and upload stream count in SQLite. It does not store the client's IP address or full user-agent. The `/upload` and `/api/results` routes have access logging disabled; ordinary static requests follow the global Nginx logging configuration. The upload buffer is configured for up to 16 MiB per request.
 
 The test file is hosted on the same server, so results reflect the path to this Nginx host and its capacity. For a representative ISP result, the host should have enough bandwidth and be geographically appropriate for its users.
 
-The home page offers an optional Extended test: 30 seconds per direction instead of the standard 15 seconds. Actual data transferred depends on connection speed.
+The home page offers an optional Extended test: 30 seconds per direction instead of the standard 15 seconds. Actual data transferred depends on connection speed. iOS Safari may report upload progress unevenly; the mobile path uses smaller parallel requests to reduce the effect of a partially reported final request.
 
 ## Deploy with Nginx
 
@@ -22,8 +24,20 @@ Your main Nginx config can remain unchanged. It already includes `/etc/nginx/sit
    ```
 
    Keep the generated file uncompressed. It is intentionally not committed to the repository.
-3. Copy `speed-test-site.conf` to `/etc/nginx/sites-available/speed-test` and replace `YOUR_DOMAIN` with the site's DNS name.
-4. Enable the site and reload Nginx:
+3. Install the results service and create its private database directory:
+
+   ```sh
+   sudo install -d -o root -g root -m 0755 /opt/speed-test
+   sudo install -o root -g root -m 0644 results-server.py /opt/speed-test/results-server.py
+   sudo install -d -o www-data -g www-data -m 0750 /var/lib/speed-test
+   sudo install -o root -g root -m 0644 speed-test-results.service /etc/systemd/system/speed-test-results.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now speed-test-results
+   ```
+
+   The service creates `/var/lib/speed-test/results.sqlite3` and its schema on first start. It listens only on `127.0.0.1:8082`.
+4. Copy `speed-test-site.conf` to `/etc/nginx/sites-available/speed-test` and replace `YOUR_DOMAIN` with the site's DNS name.
+5. Enable the site and reload Nginx:
 
    ```sh
    sudo ln -s /etc/nginx/sites-available/speed-test /etc/nginx/sites-enabled/speed-test
@@ -31,9 +45,15 @@ Your main Nginx config can remain unchanged. It already includes `/etc/nginx/sit
    sudo systemctl reload nginx
    ```
 
-The site file provides the public HTTP virtual host and a loopback-only Nginx upload sink. It does not require a Node process or changes to your global worker, TLS, logging, or module settings. Configure HTTPS for clipboard support and secure-context browser diagnostics; your existing global TLS protocol settings will apply to an HTTPS virtual host.
+The site file provides the public HTTP virtual host, a loopback-only Nginx upload sink, and a proxy route to the local SQLite service. Configure HTTPS for clipboard support and secure-context browser diagnostics; your existing global TLS protocol settings will apply to an HTTPS virtual host.
 
 The test file location disables gzip and caching. If a reverse proxy or CDN sits in front of Nginx, configure it to bypass caching and compression for `/speedtest.bin` and allow POST bodies up to 16 MiB on `/upload`. Ensure HEAD requests to the test file are allowed; Nginx supports them for static files by default.
+
+Inspect saved rows with the system SQLite CLI:
+
+```sh
+sqlite3 /var/lib/speed-test/results.sqlite3 'SELECT created_at, device_type, download_mbps, upload_mbps FROM test_results ORDER BY id DESC LIMIT 20;'
+```
 
 ## Pages
 

@@ -103,6 +103,9 @@
 .secondary-button:hover {
     color:var(--teal)
 }
+.save-failed {
+    color:#f0ac8b
+}
 @media(max-width:480px) {
     .result-shell {
         padding:52px 20px 25px

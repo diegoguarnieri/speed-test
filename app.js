@@ -8,6 +8,12 @@
     const format = n => n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.round(n).toString();
     let running = false;
 
+    function getDeviceType() {
+        const ipad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        const mobile = navigator.userAgentData?.mobile || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || ipad;
+        return mobile ? 'mobile' : 'desktop';
+    }
+
     $('serverHost').textContent = location.host || 'local preview';
 
     function setSpeed(mbps) {
@@ -69,36 +75,56 @@
         return { bytes, seconds };
     }
 
-    function timedUpload(durationSeconds, extended) {
+    function timedUpload(durationSeconds, extended, deviceType) {
         return new Promise((resolve, reject) => {
-            const uploadBytes = (extended ? 16 : 8) * 1024 * 1024;
-            const payload = new Uint8Array(uploadBytes);
-            for (let offset = 0; offset < payload.length; offset += 65536) {
-                crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, payload.length)));
-            }
+            const mobile = deviceType === 'mobile';
+            const threadCount = mobile ? 3 : 1;
+            const uploadBytes = (extended ? 16 : 8) * 1024 * 1024 / (mobile ? 2 : 1);
+            const payloads = Array.from({ length: threadCount }, () => {
+                const payload = new Uint8Array(uploadBytes);
+                for (let offset = 0; offset < payload.length; offset += 65536) {
+                    crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, payload.length)));
+                }
+                return payload;
+            });
             const started = performance.now();
             const durationMs = durationSeconds * 1000;
             let bytes = 0;
-            let activeXhr;
+            const activeXhrs = new Set();
             let settled = false;
+            let stopping = false;
             const finish = () => {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
-                resolve({ bytes, seconds: (performance.now() - started) / 1000 });
+                resolve({ bytes, seconds: (performance.now() - started) / 1000, threads: threadCount });
             };
             const fail = error => {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
+                for (const xhr of activeXhrs) xhr.abort();
                 reject(error);
             };
-            const timer = setTimeout(() => activeXhr ? activeXhr.abort() : finish(), durationMs);
+            const stop = () => {
+                if (stopping || settled) return;
+                stopping = true;
+                if (activeXhrs.size === 0) {
+                    finish();
+                    return;
+                }
+                for (const xhr of Array.from(activeXhrs)) xhr.abort();
+            };
+            const timer = setTimeout(stop, durationMs);
 
-            function sendNext() {
-                if (performance.now() - started >= durationMs) return finish();
+            function sendNext(workerIndex) {
+                if (stopping || performance.now() - started >= durationMs) {
+                    stop();
+                    return;
+                }
                 const xhr = new XMLHttpRequest();
-                activeXhr = xhr;
+                const payload = payloads[workerIndex];
+                activeXhrs.add(xhr);
                 let counted = 0;
                 const countSent = loaded => {
                     const delta = Math.max(0, loaded - counted);
@@ -119,16 +145,23 @@
                     if (event.lengthComputable) countSent(event.loaded);
                 };
                 xhr.onerror = () => fail(new Error('Upload failed. Check the Nginx upload endpoint.'));
-                xhr.onabort = finish;
+                xhr.onabort = () => {
+                    activeXhrs.delete(xhr);
+                    if (stopping && activeXhrs.size === 0) finish();
+                };
                 xhr.onload = () => {
+                    activeXhrs.delete(xhr);
                     if (xhr.status < 200 || xhr.status >= 300) return fail(new Error(`Upload endpoint returned HTTP ${xhr.status}`));
                     countSent(payload.byteLength);
-                    sendNext();
+                    if (stopping) {
+                        if (activeXhrs.size === 0) finish();
+                    } else if (performance.now() - started >= durationMs) stop();
+                    else sendNext(workerIndex);
                 };
                 xhr.send(payload);
             }
 
-            sendNext();
+            for (let workerIndex = 0; workerIndex < threadCount; workerIndex++) sendNext(workerIndex);
         });
     }
 
@@ -136,6 +169,7 @@
         if (running) return;
         running = true;
         const extended = $('extendedTest').checked;
+        const deviceType = getDeviceType();
         $('extendedTest').disabled = true;
         button.disabled = true;
         button.innerHTML = 'Measuring… <span>· · ·</span>';
@@ -162,14 +196,29 @@
             status.textContent = 'MEASURING UPLOAD';
             $('speedSub').textContent = 'Upload speed';
             $('progressBar').style.width = '0%';
-            const upload = await timedUpload(durationSeconds, extended);
+            const upload = await timedUpload(durationSeconds, extended, deviceType);
             const uploadMbps = upload.bytes * 8 / upload.seconds / 1e6;
             $('uploadPreview').textContent = `${format(uploadMbps)} Mbps`;
             setSpeed(uploadMbps);
             status.textContent = 'TEST COMPLETE';
             $('speedSub').textContent = 'Average upload speed';
             $('progressBar').style.width = '100%';
-            const params = new URLSearchParams({ down: format(final), up: format(uploadMbps), latency: latency == null ? '—' : Math.round(latency), jitter: jitter == null ? '—' : Math.round(jitter), bytes: totalBytes, seconds: totalSeconds.toFixed(2), upbytes: upload.bytes, upseconds: upload.seconds.toFixed(2), host: location.host || 'local preview' });
+            const result = {
+                download_mbps: final,
+                upload_mbps: uploadMbps,
+                latency_ms: latency,
+                jitter_ms: jitter,
+                downloaded_bytes: totalBytes,
+                uploaded_bytes: upload.bytes,
+                download_seconds: totalSeconds,
+                upload_seconds: upload.seconds,
+                extended,
+                device_type: deviceType,
+                upload_threads: upload.threads
+            };
+            status.textContent = 'SAVING RESULT';
+            const saved = await saveResult(result);
+            const params = new URLSearchParams({ down: format(final), up: format(uploadMbps), latency: latency == null ? '—' : Math.round(latency), jitter: jitter == null ? '—' : Math.round(jitter), bytes: totalBytes, seconds: totalSeconds.toFixed(2), upbytes: upload.bytes, upseconds: upload.seconds.toFixed(2), threads: upload.threads, host: location.host || 'local preview', saved: saved ? '1' : '0' });
             // The URL fragment stays in the browser and is not included in the HTTP request.
             location.href = `result.html#${params.toString()}`;
         } catch (error) {
@@ -184,6 +233,25 @@
             button.innerHTML = 'Start test <span>→</span>';
             $('againButton').hidden = false;
             $('againButton').textContent = 'Test again';
+        }
+    }
+
+    async function saveResult(result) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3000);
+        try {
+            const response = await fetch('/api/results', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(result),
+                cache: 'no-store',
+                signal: controller.signal
+            });
+            return response.ok;
+        } catch {
+            return false;
+        } finally {
+            clearTimeout(timeout);
         }
     }
 

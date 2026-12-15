@@ -12,4 +12,11 @@
     const upbytes = Number(get('upbytes'));
     document.getElementById('upbytes').textContent = Number.isFinite(upbytes) ? `${(upbytes / 1048576).toFixed(1)} MiB` : '—';
     document.getElementById('upduration').textContent = `${get('upseconds')} s`;
+    document.getElementById('uploadThreads').textContent = get('threads');
+    const saveStatus = document.getElementById('saveStatus');
+    const saved = p.get('saved') === '1';
+    saveStatus.textContent = saved
+        ? 'Result metrics saved to this server’s SQLite database.'
+        : 'The test finished, but the result could not be saved to the database.';
+    saveStatus.classList.toggle('save-failed', !saved);
 })();
