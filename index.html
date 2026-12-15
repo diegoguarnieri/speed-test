@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071b2d">
+  <meta name="description" content="A private, browser-based internet download speed test.">
+  <title>Northstar — Internet speed test</title>
+  <link rel="preconnect" href="/">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Northstar home"><span class="brand-mark">✳</span><span>northstar<span class="brand-light"> / speed</span></span></a>
+    <nav><a href="debug.html">Diagnostics <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow"><span class="live-dot"></span> PRIVATE BY DESIGN</p>
+      <h1>Your connection,<br><span>in real time.</span></h1>
+      <p class="lede">A simple read on how fast your connection can receive data. Nothing about your result is stored.</p>
+    </section>
+    <section class="test-card" aria-label="Speed test">
+      <div class="test-head"><div><span class="label" id="testMetric">DOWNLOAD SPEED</span><div class="server-line"><span class="server-dot"></span> This server <span class="divider">·</span> <span id="serverHost">same origin</span></div></div><a class="icon-link" href="debug.html" aria-label="Open diagnostics">⌘</a></div>
+      <div class="gauge-wrap" aria-live="polite">
+        <div class="gauge" id="gauge" style="--progress:0deg">
+          <div class="gauge-inner"><div class="gauge-status" id="status">READY WHEN YOU ARE</div><div class="gauge-value" id="speedValue">—<span>Mbps</span></div><div class="gauge-sub" id="speedSub">Your download speed</div></div>
+        </div>
+      </div>
+      <div class="test-actions"><button id="startButton" class="primary-button">Start test <span>→</span></button><button id="againButton" class="text-button" hidden>Test again</button></div>
+      <div class="stats-row"><div><span class="stat-label">LATENCY</span><strong id="latencyValue">— <small>ms</small></strong></div><div><span class="stat-label">JITTER</span><strong id="jitterValue">— <small>ms</small></strong></div><div><span class="stat-label">UPLOAD</span><strong id="uploadPreview" class="na">— Mbps</strong></div></div>
+      <div class="progress-track"><div id="progressBar"></div></div>
+    </section>
+    <div class="privacy-note"><span class="lock">◈</span><span><strong>Upload bytes are random and discarded after measurement.</strong><br>No accounts or saved results. <a href="debug.html">See what we measure</a></span></div>
+  </main>
+  <footer><span>Built for a clear signal.</span><span>Runs entirely in your browser <i>✳</i></span></footer>
+</body>
+</html>
