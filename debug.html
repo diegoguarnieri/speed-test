@@ -1,12 +1,67 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071b2d"><title>Diagnostics — Northstar</title><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="debug.css"><script src="debug.js" defer></script></head>
-<body><header class="topbar"><a class="brand" href="./"><span class="brand-mark">✳</span><span>northstar<span class="brand-light"> / speed</span></span></a><nav><a href="./">← Back to test</a></nav></header>
-<main class="debug-shell"><div class="debug-intro"><p class="eyebrow"><span class="live-dot"></span> UNDER THE HOOD</p><h1>Diagnostics<span>.</span></h1><p>Browser and connection details for the curious. Values are read locally from your browser and are never sent anywhere.</p><div class="debug-actions"><button id="refresh" class="primary-button">Refresh details <span>↻</span></button><button id="copy" class="copy-button">Copy report</button></div><p id="copyStatus" class="copy-status" aria-live="polite"></p></div>
-<div class="debug-grid">
- <section class="debug-card"><h2>Connection</h2><div id="connection" class="data-list"></div></section>
- <section class="debug-card"><h2>Browser &amp; platform</h2><div id="browser" class="data-list"></div></section>
- <section class="debug-card"><h2>Display &amp; device</h2><div id="device" class="data-list"></div></section>
- <section class="debug-card"><h2>Runtime &amp; storage</h2><div id="runtime" class="data-list"></div></section>
- <section class="debug-card"><h2>Graphics</h2><div id="graphics" class="data-list"></div></section>
- <section class="debug-card"><h2>Browser capabilities</h2><div id="capabilities" class="data-list"></div></section>
-</div><p class="debug-footnote">Browser APIs can hide, round, or omit details for privacy. Connection type and estimated downlink are hints from the browser, not a measured test result. <a href="./">Run a download test →</a></p></main><footer><span>Local diagnostics only.</span><span>No telemetry <i>✳</i></span></footer></body></html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#071b2d">
+        <title>Diagnostics — Northstar</title>
+        <link rel="stylesheet" href="styles.css">
+        <link rel="stylesheet" href="debug.css">
+        <script src="debug.js" defer></script>
+    </head>
+    <body>
+        <header class="topbar">
+            <a class="brand" href="./">
+                <span class="brand-mark">✳</span>
+                <span>northstar<span class="brand-light"> / speed</span></span>
+            </a>
+            <nav><a href="./">← Back to test</a></nav>
+        </header>
+        <main class="debug-shell">
+            <div class="debug-intro">
+                <p class="eyebrow"><span class="live-dot"></span> UNDER THE HOOD</p>
+                <h1>Diagnostics<span>.</span></h1>
+                <p>Browser and connection details for the curious. Values are read locally from your browser and are never sent anywhere.</p>
+                <div class="debug-actions">
+                    <button id="refresh" class="primary-button">Refresh details <span>↻</span></button>
+                    <button id="copy" class="copy-button">Copy report</button>
+                </div>
+                <p id="copyStatus" class="copy-status" aria-live="polite"></p>
+            </div>
+            <div class="debug-grid">
+                <section class="debug-card">
+                    <h2>Connection</h2>
+                    <div id="connection" class="data-list"></div>
+                </section>
+                <section class="debug-card">
+                    <h2>Browser &amp; platform</h2>
+                    <div id="browser" class="data-list"></div>
+                </section>
+                <section class="debug-card">
+                    <h2>Display &amp; device</h2>
+                    <div id="device" class="data-list"></div>
+                </section>
+                <section class="debug-card">
+                    <h2>Runtime &amp; storage</h2>
+                    <div id="runtime" class="data-list"></div>
+                </section>
+                <section class="debug-card">
+                    <h2>Graphics</h2>
+                    <div id="graphics" class="data-list"></div>
+                </section>
+                <section class="debug-card">
+                    <h2>Browser capabilities</h2>
+                    <div id="capabilities" class="data-list"></div>
+                </section>
+            </div>
+            <p class="debug-footnote">
+                Browser APIs can hide, round, or omit details for privacy. Connection type and estimated downlink are hints from the browser, not a measured test result.
+                <a href="./">Run a download test →</a>
+            </p>
+        </main>
+        <footer>
+            <span>Local diagnostics only.</span>
+            <span>No telemetry <i>✳</i></span>
+        </footer>
+    </body>
+</html>

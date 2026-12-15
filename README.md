@@ -4,11 +4,11 @@ A browser-based download and upload speed test served by Nginx, with no applicat
 
 ## Privacy and measurement scope
 
-The test measures download speed and request latency/jitter between the browser and the Nginx host serving this site. A standard run downloads a static 8 MiB random payload three times and uploads 8 MiB of fresh random bytes. An extended run downloads six samples and uploads 16 MiB. Nginx buffers the upload and proxies it to a localhost-only Nginx location that returns an empty 200 response. Both Nginx locations allow the full 16 MiB extended request. No application server handles the request, and the payload is not retained as a result. The configured 16 MiB body buffer can use up to that much memory per concurrent upload. Access logging is disabled for `/upload`; other normal web requests may still be logged according to the server's configuration.
+The test measures download speed and request latency/jitter between the browser and the Nginx host serving this site. A standard run measures download and upload for at least 15 seconds each. Extended runs measure each direction for at least 30 seconds. During each phase, the browser repeats downloads or 8 MiB uploads until the time is reached; extended uploads use 16 MiB requests. Nginx buffers the upload and proxies it to a localhost-only Nginx location that returns an empty 200 response. Both Nginx locations allow the full 16 MiB extended request. No application server handles the request, and the payload is not retained as a result. The configured 16 MiB body buffer can use up to that much memory per concurrent upload. Access logging is disabled for `/upload`; other normal web requests may still be logged according to the server's configuration.
 
 The test file is hosted on the same server, so results reflect the path to this Nginx host and its capacity. For a representative ISP result, the host should have enough bandwidth and be geographically appropriate for its users.
 
-The home page offers an optional Extended test. It doubles the download samples from three to six (24 MiB to 48 MiB with the default payload) and doubles upload data from 8 MiB to 16 MiB.
+The home page offers an optional Extended test: 30 seconds per direction instead of the standard 15 seconds. Actual data transferred depends on connection speed.
 
 ## Deploy with Nginx
 
