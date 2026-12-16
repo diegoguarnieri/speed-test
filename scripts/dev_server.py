@@ -6,7 +6,7 @@
 - /upload discards the request body and returns 200, like the Nginx sink.
 - /api/results stores results through the real service code in a local database
   (./data/results.sqlite3), with X-Real-IP set from the connecting address.
-- speedtest.bin is generated in .dev/ on first run.
+- public/speedtest.bin is generated on first run (git-ignored), as in production.
 
 This is for development only; production uses Nginx and systemd (see README.md).
 """
@@ -23,9 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
-DEV = ROOT / ".dev"
 DATA = ROOT / "data"
-TEST_FILE = DEV / "speedtest.bin"
+TEST_FILE = PUBLIC / "speedtest.bin"
 TEST_FILE_BYTES = 8 * 1024 * 1024
 
 sys.path.insert(0, str(ROOT / "server"))
@@ -60,11 +59,6 @@ class DevHandler(SimpleHTTPRequestHandler):
             chunks.append(chunk)
         return b"".join(chunks)
 
-    def translate_path(self, path):
-        if path.split("?", 1)[0] == "/speedtest.bin":
-            return str(TEST_FILE)
-        return super().translate_path(path)
-
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         body = self.read_body()
@@ -91,7 +85,7 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
-    DEV.mkdir(exist_ok=True)
+    DATA.mkdir(exist_ok=True)
     if not TEST_FILE.exists() or TEST_FILE.stat().st_size != TEST_FILE_BYTES:
         TEST_FILE.write_bytes(os.urandom(TEST_FILE_BYTES))
     database = Database(DATA / "results.sqlite3")

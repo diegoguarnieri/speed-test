@@ -5,8 +5,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-# The project folder: /opt/speed-test when installed, server/ in a checkout.
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+# The checkout root (server/speedtest_results/config.py -> two levels up).
+PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 
 @dataclass(frozen=True)

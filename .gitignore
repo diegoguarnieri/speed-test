@@ -1,8 +1,7 @@
-# Generated download payload (see README.md)
+# Generated download payload (public/speedtest.bin; see README.md)
 speedtest.bin
 
-# Local development data and the results database
-.dev/
+# Results database
 data/*
 *.sqlite3
 *.sqlite3-*
