@@ -8,7 +8,7 @@ User=www-data
 Group=www-data
 WorkingDirectory=/opt/speed-test
 Environment=PYTHONDONTWRITEBYTECODE=1
-Environment=SPEEDTEST_DB_PATH=/var/lib/speed-test/results.sqlite3
+Environment=SPEEDTEST_DB_PATH=/opt/speed-test/data/results.sqlite3
 # Days to keep results; 0 keeps them indefinitely.
 Environment=SPEEDTEST_RETENTION_DAYS=0
 ExecStart=/usr/bin/python3 -m speedtest_results
@@ -26,7 +26,8 @@ ProtectControlGroups=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=true
 LockPersonality=true
-ReadWritePaths=/var/lib/speed-test
+# Only the data folder is writable; SQLite also needs it for its -wal and -shm files.
+ReadWritePaths=/opt/speed-test/data
 
 [Install]
 WantedBy=multi-user.target

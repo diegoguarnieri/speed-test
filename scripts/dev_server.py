@@ -5,7 +5,7 @@
 
 - /upload discards the request body and returns 200, like the Nginx sink.
 - /api/results stores results through the real service code in a local database
-  (./.dev/results.sqlite3), with X-Real-IP set from the connecting address.
+  (./data/results.sqlite3), with X-Real-IP set from the connecting address.
 - speedtest.bin is generated in .dev/ on first run.
 
 This is for development only; production uses Nginx and systemd (see README.md).
@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 DEV = ROOT / ".dev"
+DATA = ROOT / "data"
 TEST_FILE = DEV / "speedtest.bin"
 TEST_FILE_BYTES = 8 * 1024 * 1024
 
@@ -93,12 +94,12 @@ def main():
     DEV.mkdir(exist_ok=True)
     if not TEST_FILE.exists() or TEST_FILE.stat().st_size != TEST_FILE_BYTES:
         TEST_FILE.write_bytes(os.urandom(TEST_FILE_BYTES))
-    database = Database(DEV / "results.sqlite3")
+    database = Database(DATA / "results.sqlite3")
     database.migrate()
 
     handler = partial(type("Handler", (DevHandler,), {"database": database}), directory=str(PUBLIC))
     server = ThreadingHTTPServer((args.host, args.port), handler)
-    print(f"Serving {PUBLIC} at http://{args.host}:{args.port}/ (results in {DEV / 'results.sqlite3'})")
+    print(f"Serving {PUBLIC} at http://{args.host}:{args.port}/ (results in {DATA / 'results.sqlite3'})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

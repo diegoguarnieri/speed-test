@@ -10,7 +10,7 @@ Browser ──► Nginx (public vhost)
               ├─ /speedtest.bin    8 MiB random payload, uncached, uncompressed
               ├─ /upload           buffered, then discarded by a loopback sink (127.0.0.1:8081)
               └─ /api/results      proxied to the results service (127.0.0.1:8082)
-                                     └─ SQLite at /var/lib/speed-test/results.sqlite3
+                                     └─ SQLite at /opt/speed-test/data/results.sqlite3
 ```
 
 ## Repository layout
@@ -38,6 +38,7 @@ server/
         database.py             SQLite access and versioned migrations
         api.py                  HTTP handler
     tests/                      unittest suite
+data/                           Local results database (not committed)
 deploy/
     nginx/speed-test-site.conf  Nginx site (sites-available)
     systemd/speed-test-results.service
@@ -50,7 +51,7 @@ Makefile                        check, test, serve, install
 Requires Python 3.9+; Node is optional and is only used for JavaScript syntax checks.
 
 ```sh
-make serve     # http://127.0.0.1:8000/ with a local results database in .dev/
+make serve     # http://127.0.0.1:8000/ with a local results database in data/
 make check     # syntax checks and unit tests
 ```
 
@@ -85,14 +86,14 @@ The schema version is kept in SQLite's `user_version`. The service applies pendi
 Inspect saved rows with the SQLite CLI:
 
 ```sh
-sqlite3 /var/lib/speed-test/results.sqlite3 'SELECT created_at, client_ip, device_type, download_mbps, upload_mbps, json_extract(client_info, '\''$.platform'\'') AS platform FROM test_results ORDER BY id DESC LIMIT 20;'
+sudo sqlite3 /opt/speed-test/data/results.sqlite3 'SELECT created_at, client_ip, device_type, download_mbps, upload_mbps, json_extract(client_info, '\''$.platform'\'') AS platform FROM test_results ORDER BY id DESC LIMIT 20;'
 ```
 
 ## Deploy
 
 Your main Nginx config can stay unchanged if it includes `/etc/nginx/sites-enabled/*` inside `http {}`. On the server, from a checkout of this repository:
 
-1. Deploy the web files and the results service. This copies `public/` to `/var/www/speed-test`, generates `speedtest.bin` if it is missing, installs the service package to `/opt/speed-test`, creates `/var/lib/speed-test`, and (re)starts the systemd unit:
+1. Deploy the web files and the results service. This copies `public/` to `/var/www/speed-test`, generates `speedtest.bin` if it is missing, installs the service package to `/opt/speed-test`, creates the database folder `/opt/speed-test/data` (owned by `www-data`, mode 0750), and (re)starts the systemd unit. If a database exists at the old location, `/var/lib/speed-test/results.sqlite3`, and none exists yet in the new folder, it is moved there while the service is stopped:
 
    ```sh
    sudo make install

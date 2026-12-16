@@ -5,12 +5,15 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+# The project folder: /opt/speed-test when installed, server/ in a checkout.
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+
 
 @dataclass(frozen=True)
 class Settings:
     host: str = "127.0.0.1"
     port: int = 8082
-    database_path: Path = Path("/var/lib/speed-test/results.sqlite3")
+    database_path: Path = PROJECT_DIR / "data" / "results.sqlite3"
     # Delete rows older than this many days on each insert. 0 keeps them indefinitely.
     retention_days: int = 0
     max_body_bytes: int = 16384

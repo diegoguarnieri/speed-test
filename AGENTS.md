@@ -27,7 +27,7 @@
 - The server derives the client IP from the `X-Real-IP` header that Nginx sets from `$remote_addr`; never trust an IP value sent in the JSON body. When adding browser fields, add them to both `collectClientInfo()` in `public/assets/js/lib/device.js` and `CLIENT_INFO_FIELDS` in `server/speedtest_results/validation.py`. Unknown fields are dropped server-side.
 - `SPEEDTEST_RETENTION_DAYS` controls how long rows are kept (0 keeps them indefinitely).
 - Upload payloads must remain random test bytes. They are sent only to `/upload` and must not be retained as results or written into a permanent file.
-- Save a test's metrics through the same-origin `/api/results` endpoint. Keep the SQLite service bound to localhost and its database outside the public web root.
+- Save a test's metrics through the same-origin `/api/results` endpoint. Keep the SQLite service bound to localhost. The database lives in the project folder at `data/results.sqlite3` (`/opt/speed-test/data/` when installed, the repo root in development), never under `public/` or the web root.
 - Put values needed by the result page in the browser URL fragment, not the URL query string.
 - Persist results and client data only through the same-origin `/api/results` JSON endpoint. Do not send result values or client data to unrelated services or put them in request URLs.
 - The diagnostics page should read browser information locally and not send it anywhere. Only copy a report when the user explicitly chooses the copy action. The browser details saved with results come from the test page, not the diagnostics page.
