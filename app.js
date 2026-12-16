@@ -275,7 +275,7 @@
         const deviceType = getDeviceType();
         $('extendedTest').disabled = true;
         button.disabled = true;
-        button.innerHTML = 'Measuring… <span>· · ·</span>';
+        button.innerHTML = 'Measuring...';
         $('againButton').hidden = true;
         $('progressBar').style.width = '4%';
         $('liveChart').hidden = true;
