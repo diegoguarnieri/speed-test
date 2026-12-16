@@ -42,3 +42,4 @@ export const SAMPLING = Object.freeze({
 export const GAUGE_FULL_SCALE_MBPS = 500;
 export const PHASE_GAP_MS = 300;
 export const SAVE_TIMEOUT_MS = 3000;
+export const RESULTS_PAGE_SIZE = 25;

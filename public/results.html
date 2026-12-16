@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="theme-color" content="#071b2d">
+        <meta name="description" content="The latest speed test results measured on this server.">
+        <title>Latest results — Northstar</title>
+        <link rel="icon" href="favicon.svg" type="image/svg+xml">
+        <link rel="stylesheet" href="assets/css/base.css">
+        <link rel="stylesheet" href="assets/css/results.css">
+        <script type="module" src="assets/js/results.js"></script>
+    </head>
+    <body>
+        <header class="topbar">
+            <a class="brand" href="./">
+                <span class="brand-mark">✳</span>
+                <span>northstar<span class="brand-light"> / speed</span></span>
+            </a>
+            <nav>
+                <a href="results.html" aria-current="page">Results</a>
+                <a href="debug.html">Diagnostics <span aria-hidden="true">↗</span></a>
+            </nav>
+        </header>
+
+        <main class="results-shell">
+            <div class="results-intro">
+                <p class="eyebrow"><span class="live-dot"></span> OPEN RESULTS</p>
+                <h1>Latest tests<span>.</span></h1>
+                <p>Every test run against this server, newest first. Only measurements, device type and platform are shown here.</p>
+                <div class="results-actions">
+                    <a class="primary-button" href="./">Run a Test <span>→</span></a>
+                    <button type="button" id="refresh" class="ghost-button">Refresh</button>
+                </div>
+            </div>
+
+            <section class="results-summary" aria-label="Summary of the results shown">
+                <div><span>TESTS SHOWN</span><strong id="summaryCount">—</strong></div>
+                <div><span>MEDIAN DOWNLOAD</span><strong id="summaryDown">—</strong></div>
+                <div><span>MEDIAN UPLOAD</span><strong id="summaryUp">—</strong></div>
+                <div><span>MEDIAN LATENCY</span><strong id="summaryLatency">—</strong></div>
+            </section>
+
+            <section class="results-card">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">When</th>
+                            <th scope="col" class="num">Download</th>
+                            <th scope="col" class="num">Upload</th>
+                            <th scope="col" class="num">Latency</th>
+                            <th scope="col" class="num">Jitter</th>
+                            <th scope="col">Device</th>
+                            <th scope="col">Platform</th>
+                            <th scope="col">Test</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody"></tbody>
+                </table>
+                <p id="resultsStatus" class="results-status" aria-live="polite">Loading results…</p>
+            </section>
+
+            <div class="results-more">
+                <button type="button" id="loadMore" class="ghost-button" hidden>Load older results</button>
+            </div>
+        </main>
+
+        <footer>
+            <span>Open results: no sign-in required.</span>
+            <span>Updated when you refresh <i>✳</i></span>
+        </footer>
+    </body>
+</html>

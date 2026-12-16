@@ -4,6 +4,7 @@ import { LiveChart } from './lib/chart.js';
 import { DURATION_SECONDS, GAUGE_FULL_SCALE_MBPS, PHASE_GAP_MS, SAMPLING } from './lib/config.js';
 import { collectClientInfo, getDeviceType } from './lib/device.js';
 import { formatMbps, toMbps } from './lib/format.js';
+import { storeLastResult } from './lib/handoff.js';
 import { checkTestFile, measureDownload, measureLatency, measureUpload } from './lib/measure.js';
 import { RateSampler } from './lib/sampler.js';
 
@@ -137,7 +138,7 @@ async function run() {
         setProgress(100);
 
         ui.status.textContent = 'SAVING RESULT';
-        const saved = await saveResult({
+        const savedId = await saveResult({
             download_mbps: downloadMbps,
             upload_mbps: uploadMbps,
             latency_ms: latency,
@@ -153,22 +154,22 @@ async function run() {
             client: collectClientInfo()
         });
 
-        const params = new URLSearchParams({
-            down: downloadMbps.toFixed(0),
-            up: uploadMbps.toFixed(0),
-            latency: latency == null ? '—' : Math.round(latency),
-            jitter: jitter == null ? '—' : Math.round(jitter),
-            bytes: download.bytes,
-            seconds: download.seconds.toFixed(2),
-            downloadThreads: download.streams,
-            upbytes: upload.bytes,
-            upseconds: upload.seconds.toFixed(2),
-            threads: upload.streams,
-            host: location.host || 'local preview',
-            saved: saved ? '1' : '0'
+        const stored = storeLastResult({
+            id: savedId,
+            downloadMbps,
+            uploadMbps,
+            latencyMs: latency,
+            jitterMs: jitter,
+            downloadBytes: download.bytes,
+            downloadSeconds: download.seconds,
+            downloadStreams: download.streams,
+            uploadBytes: upload.bytes,
+            uploadSeconds: upload.seconds,
+            uploadStreams: upload.streams,
+            host: location.host || 'local preview'
         });
-        // The URL fragment stays in the browser and is not sent in the HTTP request.
-        location.href = `result.html#${params}`;
+        if (!stored) throw new Error('This browser blocked session storage, so the result page cannot open.');
+        location.href = 'result.html';
     } catch (error) {
         ui.status.textContent = 'TEST COULD NOT COMPLETE';
         showEmptySpeed();

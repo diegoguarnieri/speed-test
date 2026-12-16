@@ -103,6 +103,13 @@
 .secondary-button:hover {
     color:var(--teal)
 }
+.result-empty {
+    color:#9ab0bd;
+    font-size:15px;
+    line-height:1.7;
+    max-width:480px;
+    margin:18px 0 26px
+}
 .save-failed {
     color:#f0ac8b
 }

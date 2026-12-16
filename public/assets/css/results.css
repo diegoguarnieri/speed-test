@@ -1,0 +1,196 @@
+/* Open results page: summary tiles and the latest-results table. */
+.results-shell {
+    max-width:1080px;
+    margin:0 auto;
+    padding:64px 34px 30px
+}
+.results-intro {
+    max-width:640px
+}
+.results-intro h1 {
+    font:600 clamp(44px,6vw,68px)/1 var(--font-display);
+    letter-spacing:-.06em;
+    margin:20px 0
+}
+.results-intro h1 span {
+    color:var(--teal)
+}
+.results-intro>p:not(.eyebrow) {
+    color:#9ab0bd;
+    line-height:1.7;
+    max-width:540px
+}
+.results-actions {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-top:24px
+}
+.results-actions .primary-button {
+    text-decoration:none
+}
+.ghost-button {
+    border:1px solid var(--line);
+    background:#0c2b40;
+    color:#c5d4da;
+    border-radius:28px;
+    padding:12px 21px;
+    font:500 13px var(--font-sans);
+    cursor:pointer
+}
+.ghost-button:hover {
+    color:var(--teal)
+}
+.ghost-button:disabled {
+    opacity:.6;
+    cursor:wait
+}
+.results-summary {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:14px;
+    margin:34px 0 14px
+}
+.results-summary>div {
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    padding:16px 18px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:rgba(10,36,56,.7)
+}
+.results-summary span {
+    font:500 9px var(--font-mono);
+    letter-spacing:.13em;
+    color:#91aab5
+}
+.results-summary strong {
+    font:600 22px var(--font-display);
+    letter-spacing:-.03em;
+    color:#eef5f7
+}
+.results-card {
+    background:linear-gradient(150deg,rgba(15,46,68,.96),rgba(8,30,47,.97));
+    border:1px solid rgba(157,207,220,.16);
+    border-radius:18px;
+    box-shadow:0 26px 80px #020c1480;
+    padding:8px 22px 12px;
+    overflow-x:auto
+}
+.results-table {
+    width:100%;
+    border-collapse:collapse;
+    font-size:12px
+}
+.results-table th {
+    text-align:left;
+    font:500 9px var(--font-mono);
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:#91aab5;
+    padding:14px 10px 12px;
+    border-bottom:1px solid var(--line);
+    white-space:nowrap
+}
+.results-table td {
+    padding:12px 10px;
+    border-bottom:1px solid rgba(185,220,232,.07);
+    color:#c9d7dc;
+    white-space:nowrap
+}
+.results-table tbody tr:last-child td {
+    border-bottom:0
+}
+.results-table .num {
+    text-align:right;
+    font-family:var(--font-mono)
+}
+.results-table td.speed {
+    color:#eef5f7
+}
+.results-table .when {
+    color:#9fb4be
+}
+.own-result td {
+    background:rgba(91,225,196,.06)
+}
+.badge {
+    display:inline-block;
+    margin-left:6px;
+    padding:2px 7px;
+    border-radius:10px;
+    background:rgba(91,225,196,.16);
+    color:var(--teal);
+    font:500 9px var(--font-mono);
+    letter-spacing:.06em
+}
+.results-status {
+    color:#8fa7b4;
+    font-size:13px;
+    margin:18px 10px
+}
+.results-status[hidden] {
+    display:none
+}
+.results-more {
+    display:flex;
+    justify-content:center;
+    margin-top:18px
+}
+@media(max-width:760px) {
+    .results-shell {
+        padding:40px 18px 24px
+    }
+    .results-summary {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:10px
+    }
+    .results-card {
+        padding:4px 14px 8px
+    }
+    /* One card per result: each cell shows its column name from data-label. */
+    .results-table thead {
+        display:none
+    }
+    .results-table tr {
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:8px 14px;
+        padding:14px 0;
+        border-bottom:1px solid var(--line)
+    }
+    .results-table tbody tr:last-child {
+        border-bottom:0
+    }
+    .results-table td {
+        display:flex;
+        flex-direction:column;
+        gap:4px;
+        padding:0;
+        border:0;
+        white-space:normal
+    }
+    .results-table td::before {
+        content:attr(data-label);
+        font:500 8px var(--font-mono);
+        letter-spacing:.12em;
+        text-transform:uppercase;
+        color:#7f98a4
+    }
+    .results-table .num {
+        text-align:left
+    }
+    .results-table .when {
+        grid-column:1 / -1
+    }
+    .own-result {
+        background:rgba(91,225,196,.06);
+        margin:0 -14px;
+        padding-left:14px;
+        padding-right:14px
+    }
+    .own-result td {
+        background:none
+    }
+}

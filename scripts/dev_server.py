@@ -4,8 +4,9 @@
     python3 scripts/dev_server.py [--port 8000]
 
 - /upload discards the request body and returns 200, like the Nginx sink.
-- /api/results stores results through the real service code in a local database
+- POST /api/results stores results through the real service code in a local database
   (./data/results.sqlite3), with X-Real-IP set from the connecting address.
+- GET /api/results lists the newest results, as the service does.
 - public/speedtest.bin is generated on first run (git-ignored), as in production.
 
 This is for development only; production uses Nginx and systemd (see README.md).
@@ -28,6 +29,7 @@ TEST_FILE = PUBLIC / "speedtest.bin"
 TEST_FILE_BYTES = 8 * 1024 * 1024
 
 sys.path.insert(0, str(ROOT / "server"))
+from speedtest_results.api import list_results  # noqa: E402
 from speedtest_results.database import Database  # noqa: E402
 from speedtest_results.validation import ValidationError, build_record  # noqa: E402
 
@@ -58,6 +60,13 @@ class DevHandler(SimpleHTTPRequestHandler):
             remaining -= len(chunk)
             chunks.append(chunk)
         return b"".join(chunks)
+
+    def do_GET(self):
+        path, _, query = self.path.partition("?")
+        if path == "/api/results":
+            self.send_json(*list_results(self.database, query))
+        else:
+            super().do_GET()
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]

@@ -61,6 +61,23 @@ class DatabaseTests(unittest.TestCase):
         new_id = self.database.insert_result(build_record(result(), {"X-Real-IP": "10.0.0.1"}), retention_days=30)
         self.assertEqual(self.query("SELECT id, client_ip FROM test_results"), [(new_id, "10.0.0.1")])
 
+    def test_list_results_is_newest_first_and_public_only(self):
+        self.database.migrate()
+        headers = {"X-Real-IP": "10.0.0.1", "User-Agent": "UA", "Accept-Language": "pt-BR"}
+        ids = [
+            self.database.insert_result(build_record(result(client={"platform": f"P{i}"}), headers))
+            for i in range(3)
+        ]
+        rows = self.database.list_results(limit=2)
+        self.assertEqual([row["id"] for row in rows], [ids[2], ids[1]])
+        self.assertEqual(rows[0]["platform"], "P2")
+        self.assertIs(rows[0]["extended"], False)
+        self.assertEqual(set(rows[0]), {
+            "id", "created_at", "download_mbps", "upload_mbps", "latency_ms", "jitter_ms",
+            "device_type", "extended", "platform",
+        })
+        self.assertEqual([row["id"] for row in self.database.list_results(10, before=ids[1])], [ids[0]])
+
 
 if __name__ == "__main__":
     unittest.main()

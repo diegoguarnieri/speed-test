@@ -50,10 +50,19 @@ a {
     font-weight:400;
     color:#91a9b6
 }
+.topbar nav {
+    display:flex;
+    align-items:center;
+    gap:22px
+}
 .topbar nav a {
     text-decoration:none;
     font-size:13px;
     color:#b7c7ce
+}
+.topbar nav a:hover,
+.topbar nav a[aria-current="page"] {
+    color:var(--teal)
 }
 .topbar nav a span {
     color:var(--teal);

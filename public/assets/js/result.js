@@ -1,26 +1,37 @@
-// Result page: reads values from the URL fragment, which never reaches the server.
+// Result page: shows the test this tab just finished. The test page hands the
+// values over through sessionStorage (see lib/handoff.js), so the URL stays clean.
 import { formatMiB } from './lib/format.js';
+import { readLastResult } from './lib/handoff.js';
 
-const params = new URLSearchParams(location.hash.slice(1));
-const get = key => params.get(key) || '—';
-const set = (id, text) => { document.getElementById(id).textContent = text; };
-const msOrUnavailable = key => get(key) === '—' ? 'Unavailable' : `${get(key)} ms`;
+const $ = id => document.getElementById(id);
+const set = (id, text) => { $(id).textContent = text; };
+const ms = value => value == null ? 'Unavailable' : `${Math.round(value)} ms`;
+const seconds = value => Number.isFinite(value) ? `${value.toFixed(2)} s` : '—';
 
-set('down', get('down'));
-set('up', get('up'));
-set('latency', msOrUnavailable('latency'));
-set('jitter', msOrUnavailable('jitter'));
-set('host', get('host'));
-set('bytes', formatMiB(Number(get('bytes'))));
-set('duration', `${get('seconds')} s`);
-set('downloadThreads', get('downloadThreads'));
-set('upbytes', formatMiB(Number(get('upbytes'))));
-set('upduration', `${get('upseconds')} s`);
-set('uploadThreads', get('threads'));
+const result = readLastResult();
 
-const saved = params.get('saved') === '1';
-const saveStatus = document.getElementById('saveStatus');
-saveStatus.textContent = saved
-    ? 'Result and device details saved to this server’s database.'
-    : 'The test finished, but the result could not be saved to the database.';
-saveStatus.classList.toggle('save-failed', !saved);
+if (!result) {
+    $('resultCard').hidden = true;
+    $('saveStatus').hidden = true;
+    $('eyebrowText').textContent = 'NO RECENT TEST';
+    $('emptyState').hidden = false;
+} else {
+    set('down', result.downloadMbps.toFixed(0));
+    set('up', result.uploadMbps.toFixed(0));
+    set('latency', ms(result.latencyMs));
+    set('jitter', ms(result.jitterMs));
+    set('host', result.host);
+    set('bytes', formatMiB(result.downloadBytes));
+    set('duration', seconds(result.downloadSeconds));
+    set('downloadThreads', String(result.downloadStreams));
+    set('upbytes', formatMiB(result.uploadBytes));
+    set('upduration', seconds(result.uploadSeconds));
+    set('uploadThreads', String(result.uploadStreams));
+
+    const saved = result.id != null;
+    const saveStatus = $('saveStatus');
+    saveStatus.textContent = saved
+        ? 'Result and device details saved to this server’s database. It now appears on the open results page.'
+        : 'The test finished, but the result could not be saved to the database.';
+    saveStatus.classList.toggle('save-failed', !saved);
+}

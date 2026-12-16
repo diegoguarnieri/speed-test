@@ -4,9 +4,12 @@ import ipaddress
 import json
 import math
 from datetime import datetime, timezone
+from urllib.parse import parse_qs
 
 MAX_CLIENT_INFO_BYTES = 4096
 MAX_STREAMS = 6
+DEFAULT_LIST_LIMIT = 50
+MAX_LIST_LIMIT = 100
 
 # Browser-reported details accepted from the client; anything else is dropped.
 # Keep in sync with collectClientInfo() in public/assets/js/lib/device.js.
@@ -138,3 +141,23 @@ def build_record(data, headers, now=None):
         "accept_language": clean_text(headers.get("Accept-Language"), 256),
         "client_info": clean_client_info(data.get("client")),
     }
+
+
+def _positive_int(text, name):
+    if not text.isdigit() or int(text) < 1:
+        raise ValidationError(name)
+    return int(text)
+
+
+def parse_list_query(query):
+    """Parse ?limit=&before= for the public results list. Returns (limit, before)."""
+    params = parse_qs(query, keep_blank_values=True)
+    if any(len(values) > 1 for values in params.values()):
+        raise ValidationError("query")
+    limit = DEFAULT_LIST_LIMIT
+    before = None
+    if "limit" in params:
+        limit = min(_positive_int(params["limit"][0], "limit"), MAX_LIST_LIMIT)
+    if "before" in params:
+        before = _positive_int(params["before"][0], "before")
+    return limit, before

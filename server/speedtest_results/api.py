@@ -1,11 +1,17 @@
-"""HTTP handler for POST /results, proxied by Nginx from /api/results."""
+"""HTTP handler for /results, proxied by Nginx from /api/results.
+
+- POST /results saves a test result.
+- GET /results lists the newest results with public fields only.
+- GET /health reports that the service is up (not proxied publicly).
+"""
 
 import json
 import sqlite3
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
-from .validation import ValidationError, build_record
+from .validation import ValidationError, build_record, parse_list_query
 
 
 class ResultsHandler(BaseHTTPRequestHandler):
@@ -55,14 +61,32 @@ class ResultsHandler(BaseHTTPRequestHandler):
         self.respond(HTTPStatus.CREATED, {"id": result_id})
 
     def do_GET(self):
-        if self.path == "/health":
+        url = urlsplit(self.path)
+        if url.path == "/health":
             self.respond(HTTPStatus.OK, {"status": "ok"})
+        elif url.path == "/results":
+            status, payload = list_results(self.database, url.query)
+            self.respond(status, payload)
         else:
             self.respond(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
     def log_message(self, _format, *_args):
         # Client details go to SQLite only; keep the service journal free of request logs.
         return
+
+
+def list_results(database, query):
+    """Shared by this service and the dev server. Returns (status, payload)."""
+    try:
+        limit, before = parse_list_query(query)
+        results = database.list_results(limit, before)
+    except ValidationError as error:
+        return HTTPStatus.BAD_REQUEST, {"error": "invalid_query", "field": str(error)}
+    except sqlite3.Error:
+        return HTTPStatus.SERVICE_UNAVAILABLE, {"error": "database_unavailable"}
+    # A full page may have older rows; the client passes this id back as ?before=.
+    next_before = results[-1]["id"] if len(results) == limit else None
+    return HTTPStatus.OK, {"results": results, "next_before": next_before}
 
 
 def create_server(settings, database):

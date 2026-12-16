@@ -9,7 +9,8 @@ Browser ──► Nginx (public vhost, root /var/www/speed-test/public)
               ├─ /                 static files from public/
               ├─ /speedtest.bin    8 MiB random payload, uncached, uncompressed
               ├─ /upload           buffered, then discarded by a loopback sink (127.0.0.1:8081)
-              └─ /api/results      proxied to the results service (127.0.0.1:8082)
+              └─ /api/results      proxied to the results service (127.0.0.1:8082):
+                                     POST saves a result, GET lists the newest (public fields)
                                      └─ SQLite at /var/www/speed-test/data/results.sqlite3
 ```
 
@@ -20,12 +21,13 @@ In production the git checkout at `/var/www/speed-test` is the live site. Nginx 
 ```text
 public/                         Web root (Nginx root); speedtest.bin is generated here
     index.html                  Speed test
-    result.html                 Result page (values come from the URL fragment)
+    result.html                 Result of the test just run in this tab
+    results.html                Open list of the latest results (no sign-in)
     debug.html                  Browser diagnostics (local only)
     favicon.svg
     assets/css/base.css         Shared tokens, header, footer, buttons
-    assets/css/{home,result,debug}.css
-    assets/js/{home,result,debug}.js    Page controllers
+    assets/css/{home,result,results,debug}.css
+    assets/js/{home,result,results,debug}.js    Page controllers
     assets/js/lib/
         config.js               Durations, stream counts, payload sizes, endpoints
         measure.js              Latency, download and upload engines (no DOM access)
@@ -33,6 +35,7 @@ public/                         Web root (Nginx root); speedtest.bin is generate
         chart.js                Live SVG area chart
         device.js               Device type and browser details sent with results
         api.js                  Results API client
+        handoff.js              Passes the finished test to result.html via sessionStorage
         format.js               Number formatting
 server/
     speedtest_results/          Results service (python3 -m speedtest_results)
@@ -62,7 +65,7 @@ make check     # syntax checks and unit tests; run before committing
 
 Use `make serve PORT=9000` to pick another port.
 
-The dev server serves `public/`, generates `public/speedtest.bin` if it is missing, discards `/upload` bodies, and stores `/api/results` through the real service code. Loopback results are much faster than a real network.
+The dev server serves `public/`, generates `public/speedtest.bin` if it is missing, discards `/upload` bodies, and saves and lists `/api/results` through the real service code. Loopback results are much faster than a real network.
 
 ## Measurement
 
@@ -87,6 +90,25 @@ Each completed test stores its timestamp, speeds, latency, jitter, byte counts, 
 - `client_info`: JSON with browser-reported platform, languages, timezone, screen and viewport size, pixel ratio, CPU cores, device memory, touch points, and Network Information hints. The server keeps only allowlisted fields (`server/speedtest_results/validation.py`).
 
 `SPEEDTEST_RETENTION_DAYS` (see [Configuration](#configuration)) deletes rows older than that many days; `0`, the default, keeps them indefinitely. Upload payloads are random bytes and are never stored. The `/upload` and `/api/results` routes have Nginx access logging disabled.
+
+### Results API
+
+`GET /api/results` returns the newest results, with public fields only:
+
+```json
+{
+    "results": [
+        {"id": 42, "created_at": "2026-12-16T19:00:00+00:00", "download_mbps": 935.2, "upload_mbps": 312.8,
+         "latency_ms": 4.1, "jitter_ms": 2.0, "device_type": "mobile", "extended": false, "platform": "iPhone"}
+    ],
+    "next_before": 42
+}
+```
+
+- `limit` (1 to 100, default 50) sets the page size.
+- `before=<id>` returns results older than that id. Pass `next_before` from the previous page; it is `null` when there are no more.
+
+Nginx allows 60 reads and 10 saves per minute per address, with short bursts.
 
 The schema version is kept in SQLite's `user_version`. The service applies pending migrations at startup, including upgrades of databases created before versioning existed.
 
@@ -270,6 +292,8 @@ Then run a test in a browser. The result page should say the result was saved, a
 |---|---|
 | The server's default page or another site appears | `server_name` doesn't match the address in the browser; see [First install](#first-install), step 3 |
 | "The result could not be saved" | The results service is down (Nginx returns 502; check `systemctl status` and the journal), or one address saved too many results in a short time (429, from the rate limit in the Nginx site) |
+| "Results could not be loaded" on the results page | The results service is down (502), or one address refreshed more than about once a second (429) |
+| The result page says there is no recent test | The result is kept per browser tab; opening `result.html` in a new tab or another browser shows the empty state. The test is still on the results page |
 | `client_ip` is empty | The Nginx site is out of date and doesn't set `X-Real-IP`, or a proxy sits in front without `set_real_ip_from` |
 | Upload fails or the browser gets 413 | A proxy or the Nginx site limits request bodies below 16 MiB |
 | "No upload request finished" | No upload request completed within the test plus five seconds: check `/upload` with the `curl` command above |
@@ -279,5 +303,6 @@ Then run a test in a browser. The result page should say the result was saved, a
 ## Pages
 
 - `/`: the speed test. After saving, it opens the result page.
-- `/result.html`: the result. Its values travel in the URL fragment, which browsers do not send to the server.
+- `/result.html`: the result of the test just run in this tab. The test page hands the values over through the tab's `sessionStorage`, so the URL carries no parameters and nothing extra is sent to the server. A refresh keeps the result; a new tab shows an empty state.
+- `/results.html`: an open page, with no sign-in, listing the newest results with median download, upload and latency. It shows time, speeds, latency, jitter, device type, platform and test length. It never shows IP addresses, user agents or languages: `GET /api/results` does not return them. The page loads 25 results at a time; **Load older results** fetches more. The visitor's own latest test is highlighted.
 - `/debug.html`: browser, network hint, device, display, runtime, storage, graphics and capability details. These are read locally and copied only when you choose **Copy report**.

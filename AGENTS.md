@@ -8,13 +8,13 @@
 ## Layout and architecture
 
 - Production runs from a git checkout at `/var/www/speed-test`. Nginx serves only `public/` (its `root` is `/var/www/speed-test/public`), systemd runs the service from `server/`, and the database lives in `data/`. Keep server code, docs, and data out of `public/`; the only generated file there is the git-ignored `speedtest.bin`.
-- Page controllers (`public/assets/js/{home,result,debug}.js`) own the DOM. Modules in `public/assets/js/lib/` must not touch the DOM, except `chart.js`, which draws into elements it is given.
+- Page controllers (`public/assets/js/{home,result,results,debug}.js`) own the DOM. Modules in `public/assets/js/lib/` must not touch the DOM, except `chart.js`, which draws into elements it is given.
 - Test parameters (durations, stream counts, payload sizes, endpoints) live only in `public/assets/js/lib/config.js`.
 - Shared styles go in `public/assets/css/base.css`; page-specific styles go in that page's CSS file. Use the font tokens (`--font-sans`, `--font-display`, `--font-mono`).
 - Keep pages compatible with the Content Security Policy in `deploy/nginx/speed-test-site.conf`: no inline scripts, inline `style` attributes, or event-handler attributes.
 - The results service lives in `server/speedtest_results/`: `config.py` (environment), `validation.py`, `database.py` (migrations), `api.py` (HTTP). Change the schema only by appending a migration to `MIGRATIONS` in `database.py`; never edit a released migration.
 - Add or update tests in `server/tests/` for service changes, and run `make check` before finishing.
-- `scripts/dev_server.py` (`make serve`) stands in for Nginx during development. Keep its routes in step with the Nginx site.
+- `scripts/dev_server.py` (`make serve`) stands in for Nginx during development. Keep its routes (`/upload`, POST and GET `/api/results`) in step with the Nginx site.
 - The standard test measures download and upload for at least 15 seconds per direction. The optional Extended test measures each direction for at least 30 seconds.
 - Download and upload measurements target the same origin that serves the site.
 - Download uses six concurrent streams. Upload uses six desktop streams and three mobile streams; count only upload requests that receive a successful server response in the final total.
@@ -28,8 +28,9 @@
 - `SPEEDTEST_RETENTION_DAYS` controls how long rows are kept (0 keeps them indefinitely).
 - Upload payloads must remain random test bytes. They are sent only to `/upload` and must not be retained as results or written into a permanent file.
 - Save a test's metrics through the same-origin `/api/results` endpoint. Keep the SQLite service bound to localhost. The database lives at `data/results.sqlite3` in the checkout (`/var/www/speed-test/data/` in production), never under `public/`.
-- Put values needed by the result page in the browser URL fragment, not the URL query string.
+- The test page hands the finished result to `result.html` through `sessionStorage` (`public/assets/js/lib/handoff.js`), so its URL has no parameters. Do not put result values in the URL query string or fragment.
 - Persist results and client data only through the same-origin `/api/results` JSON endpoint. Do not send result values or client data to unrelated services or put them in request URLs.
+- `results.html` is an open page with no authentication. `GET /api/results` returns only the columns in `PUBLIC_RESULT_SQL` (`server/speedtest_results/database.py`). Never add `client_ip`, `user_agent`, `accept_language`, or raw `client_info` there. Insert API values into the page with `textContent`, never `innerHTML`.
 - The diagnostics page should read browser information locally and not send it anywhere. Only copy a report when the user explicitly chooses the copy action. The browser details saved with results come from the test page, not the diagnostics page.
 
 ## Nginx deployment

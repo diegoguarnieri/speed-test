@@ -32,6 +32,13 @@ V1_COLUMNS = (
     "extended, device_type, download_threads, upload_threads"
 )
 CLIENT_COLUMNS = ("client_ip", "user_agent", "accept_language", "client_info")
+# Fields the open results page may show. Never add client_ip, user_agent,
+# accept_language or the raw client_info here.
+PUBLIC_RESULT_SQL = """
+    SELECT id, created_at, download_mbps, upload_mbps, latency_ms, jitter_ms,
+        device_type, extended, json_extract(client_info, '$.platform') AS platform
+    FROM test_results
+"""
 INSERT_COLUMNS = (
     "created_at", "download_mbps", "upload_mbps", "latency_ms", "jitter_ms",
     "downloaded_bytes", "uploaded_bytes", "download_seconds", "upload_seconds",
@@ -136,3 +143,17 @@ class Database:
                     (cutoff.isoformat(timespec="seconds"),),
                 )
             return cursor.lastrowid
+
+    def list_results(self, limit, before=None):
+        """Newest public result fields, optionally older than result id `before`."""
+        sql = PUBLIC_RESULT_SQL
+        params = []
+        if before is not None:
+            sql += " WHERE id < ?"
+            params.append(before)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        with closing(self.connect()) as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(sql, params).fetchall()
+        return [{**dict(row), "extended": bool(row["extended"])} for row in rows]

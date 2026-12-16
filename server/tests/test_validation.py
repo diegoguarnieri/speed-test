@@ -1,7 +1,14 @@
 import json
 import unittest
 
-from speedtest_results.validation import ValidationError, build_record, clean_client_info, client_ip
+from speedtest_results.validation import (
+    MAX_LIST_LIMIT,
+    ValidationError,
+    build_record,
+    clean_client_info,
+    client_ip,
+    parse_list_query,
+)
 
 from .helpers import result
 
@@ -64,6 +71,20 @@ class ClientDataTests(unittest.TestCase):
 
     def test_empty_client_info_is_null(self):
         self.assertIsNone(clean_client_info({"unknown": 1}))
+
+
+class ListQueryTests(unittest.TestCase):
+    def test_defaults_and_values(self):
+        self.assertEqual(parse_list_query(""), (50, None))
+        self.assertEqual(parse_list_query("limit=10&before=42"), (10, 42))
+
+    def test_limit_is_capped(self):
+        self.assertEqual(parse_list_query("limit=100000")[0], MAX_LIST_LIMIT)
+
+    def test_rejects_bad_values(self):
+        for query in ("limit=0", "limit=-1", "limit=abc", "before=", "before=1.5", "limit=1&limit=2"):
+            with self.subTest(query=query), self.assertRaises(ValidationError):
+                parse_list_query(query)
 
 
 if __name__ == "__main__":

@@ -60,6 +60,27 @@ class ApiTests(unittest.TestCase):
     def test_unknown_path(self):
         self.assertEqual(self.post(result(), path="/other")[0], 404)
 
+    def get(self, path):
+        try:
+            with urllib.request.urlopen(self.base + path) as response:
+                return response.status, json.load(response)
+        except urllib.error.HTTPError as error:
+            return error.code, json.load(error)
+
+    def test_lists_results_without_private_fields(self):
+        self.post(result(client={"platform": "iPhone"}))
+        status, body = self.get("/results?limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(body["results"]), 1)
+        row = body["results"][0]
+        for private in ("client_ip", "user_agent", "accept_language", "client_info"):
+            self.assertNotIn(private, row)
+        self.assertNotIn("172.16.3.10", json.dumps(body))
+        self.assertEqual(body["next_before"], row["id"])
+
+    def test_list_rejects_bad_query(self):
+        self.assertEqual(self.get("/results?limit=abc"), (400, {"error": "invalid_query", "field": "limit"}))
+
     def test_health(self):
         with urllib.request.urlopen(self.base + "/health") as response:
             self.assertEqual(json.load(response), {"status": "ok"})
