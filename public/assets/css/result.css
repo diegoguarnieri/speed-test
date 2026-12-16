@@ -4,7 +4,7 @@
     padding:84px 30px 30px
 }
 .result-shell h1 {
-    font:600 clamp(42px,6vw,66px)/1.05 Manrope,sans-serif;
+    font:600 clamp(42px,6vw,66px)/1.05 var(--font-display);
     letter-spacing:-.06em;
     margin:22px 0 30px
 }
@@ -19,7 +19,7 @@
     box-shadow:0 26px 80px #020c1480
 }
 .result-overline,.result-stats>div>span {
-    font:500 10px 'DM Mono',monospace;
+    font:500 10px var(--font-mono);
     letter-spacing:.13em;
     color:#96acb6
 }
@@ -35,12 +35,12 @@
     padding:13px 0 0
 }
 .result-speed strong {
-    font:600 clamp(52px,9vw,80px)/1 Manrope,sans-serif;
+    font:600 clamp(52px,9vw,80px)/1 var(--font-display);
     letter-spacing:-.08em;
     color:var(--teal)
 }
 .result-speed span {
-    font:500 17px 'DM Sans',sans-serif;
+    font:500 17px var(--font-sans);
     color:#a3b8c1
 }
 .result-host {
@@ -66,7 +66,7 @@
     gap:10px
 }
 .result-stats strong {
-    font:500 15px 'DM Mono',monospace;
+    font:500 15px var(--font-mono);
     color:#edf4f6
 }
 .result-detail {
@@ -77,7 +77,7 @@
     font-size:11px
 }
 .result-detail strong {
-    font:400 11px 'DM Mono',monospace;
+    font:400 11px var(--font-mono);
     text-align:right;
     color:#cbd9de
 }

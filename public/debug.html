@@ -5,9 +5,10 @@
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <meta name="theme-color" content="#071b2d">
         <title>Diagnostics — Northstar</title>
-        <link rel="stylesheet" href="styles.css">
-        <link rel="stylesheet" href="debug.css">
-        <script src="debug.js" defer></script>
+        <link rel="icon" href="favicon.svg" type="image/svg+xml">
+        <link rel="stylesheet" href="assets/css/base.css">
+        <link rel="stylesheet" href="assets/css/debug.css">
+        <script type="module" src="assets/js/debug.js"></script>
     </head>
     <body>
         <header class="topbar">
@@ -21,10 +22,10 @@
             <div class="debug-intro">
                 <p class="eyebrow"><span class="live-dot"></span> UNDER THE HOOD</p>
                 <h1>Diagnostics<span>.</span></h1>
-                <p>Browser and connection details for the curious. Values are read locally from your browser and are never sent anywhere.</p>
+                <p>Browser and connection details for the curious. Values on this page are read locally from your browser and are not sent anywhere. Running a speed test saves your IP address, user agent, and a subset of these details with the result.</p>
                 <div class="debug-actions">
-                    <button id="refresh" class="primary-button">Refresh details <span>↻</span></button>
-                    <button id="copy" class="copy-button">Copy report</button>
+                    <button type="button" id="refresh" class="primary-button">Refresh details <span>↻</span></button>
+                    <button type="button" id="copy" class="copy-button">Copy report</button>
                 </div>
                 <p id="copyStatus" class="copy-status" aria-live="polite"></p>
             </div>

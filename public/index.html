@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="home-document">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#071b2d">
+        <meta name="description" content="A browser-based internet download and upload speed test.">
+        <title>Northstar — Internet Speed Test</title>
+        <link rel="icon" href="favicon.svg" type="image/svg+xml">
+        <link rel="stylesheet" href="assets/css/base.css">
+        <link rel="stylesheet" href="assets/css/home.css">
+        <script type="module" src="assets/js/home.js"></script>
+    </head>
+    <body class="home-page">
+        <header class="topbar">
+            <a class="brand" href="./" aria-label="Northstar home">
+                <span class="brand-mark">✳</span>
+                <span>northstar<span class="brand-light"> / speed</span></span>
+            </a>
+            <nav><a href="debug.html">Diagnostics <span aria-hidden="true">↗</span></a></nav>
+        </header>
+
+        <main class="shell">
+            <section class="intro">
+                <p class="eyebrow"><span class="live-dot"></span> NO ACCOUNT REQUIRED</p>
+                <h1>Your connection,<br><span>in real time.</span></h1>
+                <p class="lede">A clear measure of your download and upload speeds. Results are saved on this test server.</p>
+            </section>
+
+            <section class="test-card" aria-label="Speed test">
+                <div class="test-head">
+                    <div>
+                        <span class="label" id="testMetric">DOWNLOAD SPEED</span>
+                        <div class="server-line">
+                            <span class="server-dot"></span> This server
+                            <span class="divider">·</span>
+                            <span id="serverHost">same origin</span>
+                        </div>
+                    </div>
+                    <a class="icon-link" href="debug.html" aria-label="Open diagnostics">⌘</a>
+                </div>
+
+                <div class="gauge-wrap" aria-live="polite">
+                    <div class="gauge" id="gauge">
+                        <div class="gauge-inner">
+                            <div class="gauge-status" id="status">READY WHEN YOU ARE</div>
+                            <div class="gauge-value" id="speedValue">—<span>Mbps</span></div>
+                            <div class="gauge-sub" id="speedSub">Your download speed</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="live-chart" id="liveChart" hidden>
+                    <div class="chart-heading">
+                        <span id="chartLabel">LIVE SPEED</span>
+                        <strong id="chartCurrent">— Mbps</strong>
+                    </div>
+                    <svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="Live speed over time">
+                        <path class="chart-grid" d="M0 18H300 M0 36H300 M0 54H300"></path>
+                        <path id="chartArea" class="chart-area" d=""></path>
+                        <path id="chartLine" class="chart-line" d=""></path>
+                    </svg>
+                    <div class="chart-axis"><span>0 s</span><span id="chartDuration">15 s</span></div>
+                </div>
+
+                <div class="test-actions">
+                    <button type="button" id="startButton" class="primary-button">Start Test <span>→</span></button>
+                    <button type="button" id="againButton" class="text-button" hidden>Test Again</button>
+                </div>
+
+                <label class="duration-toggle">
+                    <input id="extendedTest" type="checkbox">
+                    <span class="toggle-copy">
+                        <strong>Extended test</strong>
+                        <small>30 seconds each way · standard is 15</small>
+                    </span>
+                    <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+
+                <div class="stats-row">
+                    <div>
+                        <span class="stat-label">LATENCY</span>
+                        <strong id="latencyValue">— <small>ms</small></strong>
+                    </div>
+                    <div>
+                        <span class="stat-label">JITTER</span>
+                        <strong id="jitterValue">— <small>ms</small></strong>
+                    </div>
+                    <div>
+                        <span class="stat-label">UPLOAD</span>
+                        <strong id="uploadPreview" class="na">— Mbps</strong>
+                    </div>
+                </div>
+
+                <div class="progress-track"><div id="progressBar"></div></div>
+            </section>
+        </main>
+
+        <footer>
+            <span>Built for a clear signal.</span>
+            <span>Runs entirely in your browser <i>✳</i></span>
+        </footer>
+    </body>
+</html>
