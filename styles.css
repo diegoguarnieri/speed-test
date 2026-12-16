@@ -36,6 +36,7 @@ a {
 }
 .topbar {
     height:76px;
+    width:100%;
     max-width:1200px;
     margin:auto;
     padding:0 34px;
@@ -184,6 +185,7 @@ a {
     display:grid;
     place-items:center;
     position:relative;
+    container-type:size;
     background:conic-gradient(from 220deg,var(--teal) 0deg,var(--teal) var(--progress),#19394a var(--progress),#19394a 280deg,transparent 280deg);
     transform:rotate(-0deg);
     transition:background .12s linear;
@@ -208,18 +210,23 @@ a {
 }
 .gauge-inner {
     z-index:1;
+    max-width:84%;
     text-align:center;
     margin-top:2px
 }
 .gauge-status {
     font:10px 'DM Mono',monospace;
-    letter-spacing:.12em;
+    font-size:clamp(7px,4.4cqw,10px);
+    letter-spacing:.1em;
+    white-space:nowrap;
     color:var(--teal);
-    margin-bottom:12px
+    margin-bottom:clamp(4px,4.8cqw,12px)
 }
 .gauge-value {
     font:600 48px Manrope,sans-serif;
-    letter-spacing:-.06em
+    font-size:clamp(26px,19cqw,48px);
+    letter-spacing:-.06em;
+    white-space:nowrap
 }
 .gauge-value span {
     font:500 14px 'DM Sans',sans-serif;
@@ -229,6 +236,7 @@ a {
 }
 .gauge-sub {
     font-size:12px;
+    font-size:clamp(9px,5cqw,12px);
     color:#859eaa;
     margin-top:4px
 }
@@ -386,6 +394,7 @@ a {
     font-size:18px
 }
 footer {
+    width:100%;
     max-width:1200px;
     margin:0 auto;
     padding:14px 34px;
@@ -478,139 +487,6 @@ footer i {
 .result-inner .primary-button {
     width:100%
 }
-@media(max-width:820px) {
-    .home-page .topbar {
-        height:56px
-    }
-    .home-page {
-        grid-template-rows:auto minmax(0,1fr)
-    }
-    .shell {
-        grid-template-columns:1fr;
-        grid-template-rows:auto minmax(0,1fr);
-        gap:clamp(8px,2vh,18px);
-        padding:clamp(8px,2vh,18px) 22px 14px;
-        max-width:600px
-    }
-    .intro {
-        padding-left:0
-    }
-    .intro h1 {
-        font-size:clamp(30px,7vw,38px);
-        margin:7px 0
-    }
-    .intro .lede {
-        display:none
-    }
-    .privacy-note {
-        display:none
-    }
-    .test-card {
-        min-height:0;
-        padding:14px 18px
-    }
-    .gauge-wrap {
-        padding:6px 0
-    }
-    .gauge {
-        width:min(170px, 20svh);
-        height:min(170px, 20svh)
-    }
-    .duration-toggle {
-        margin-top:10px;
-        padding:8px 10px
-    }
-    .stats-row {
-        margin-top:14px;
-        padding-top:12px
-    }
-    .home-page footer {
-        display:none
-    }
-}
-@media(max-width:420px) {
-    .home-page .topbar {
-        height:48px;
-        padding:0 16px
-    }
-    .home-page .topbar nav,
-    .home-page .intro {
-        display:none
-    }
-    .shell {
-        grid-template-rows:minmax(0,1fr);
-        padding:6px 12px 10px;
-        gap:0
-    }
-    .gauge {
-        width:min(128px, 17dvh);
-        height:min(128px, 17dvh)
-    }
-    .gauge-value {
-        font-size:34px
-    }
-    .test-card {
-        min-height:0;
-        padding:10px 12px;
-        border-radius:18px
-    }
-    .intro h1 {
-        font-size:44px
-    }
-    .gauge-wrap {
-        padding:4px 0
-    }
-    .live-chart {
-        height:68px;
-        margin-bottom:7px
-    }
-    .live-chart svg {
-        height:40px
-    }
-    .stats-row {
-        margin-top:8px;
-        padding-top:9px
-    }
-    .stats-row>div {
-        gap:5px
-    }
-    .duration-toggle {
-        width:100%;
-        max-width:none;
-        margin-top:8px;
-        padding:7px 10px
-    }
-    .duration-toggle strong {
-        font-size:11px
-    }
-    .duration-toggle small {
-        font-size:9px
-    }
-    .test-actions .primary-button {
-        padding:10px 22px
-    }
-    .gauge-status {
-        font-size:7px;
-        letter-spacing:.08em;
-        margin-bottom:6px
-    }
-    .gauge-sub {
-        font-size:10px
-    }
-    .intro h1 {
-        font-size:clamp(28px,8vw,36px);
-        margin:7px 0
-    }
-    .intro .eyebrow {
-        font-size:8px
-    }
-    .lede {
-        display:none
-    }
-    .result-inner h2 {
-        font-size:40px
-    }
-}
 :root {
     --toggle-track:#274354
 }
@@ -676,4 +552,132 @@ footer i {
 .duration-toggle:focus-within {
     outline:2px solid var(--teal);
     outline-offset:3px
+}
+@media(max-width:820px) {
+    .home-page .topbar {
+        height:56px
+    }
+    .home-page {
+        grid-template-rows:auto minmax(0,1fr)
+    }
+    .shell {
+        display:flex;
+        flex-direction:column;
+        align-items:stretch;
+        gap:clamp(8px,2vh,18px);
+        padding:clamp(8px,2vh,18px) 22px 14px;
+        max-width:600px;
+        overflow-y:auto;
+        overscroll-behavior:contain
+    }
+    .intro {
+        padding-left:0
+    }
+    .intro h1 {
+        font-size:clamp(30px,7vw,38px);
+        margin:7px 0
+    }
+    .intro .lede {
+        display:none
+    }
+    .privacy-note {
+        display:none
+    }
+    .shell>* {
+        flex:none
+    }
+    .test-card {
+        min-height:0;
+        padding:14px 18px
+    }
+    .gauge-wrap {
+        padding:6px 0
+    }
+    .gauge {
+        width:clamp(150px, 28dvh, 230px);
+        height:clamp(150px, 28dvh, 230px)
+    }
+    .duration-toggle {
+        margin-top:10px;
+        padding:8px 10px
+    }
+    .stats-row {
+        margin-top:14px;
+        padding-top:12px
+    }
+    .home-page footer {
+        display:none
+    }
+}
+@media(max-width:420px) {
+    .home-page .topbar {
+        height:48px;
+        padding:0 16px;
+        justify-content:center
+    }
+    .home-page .topbar nav,
+    .home-page .intro {
+        display:none
+    }
+    .shell {
+        padding:clamp(8px,3dvh,24px) 12px 10px;
+        gap:0
+    }
+    .gauge {
+        width:clamp(140px, min(56vw, 30dvh), 220px);
+        height:clamp(140px, min(56vw, 30dvh), 220px)
+    }
+    .test-card {
+        min-height:0;
+        padding:10px 12px;
+        border-radius:18px
+    }
+    .intro h1 {
+        font-size:44px
+    }
+    .gauge-wrap {
+        padding:4px 0
+    }
+    .live-chart {
+        height:68px;
+        margin-bottom:7px
+    }
+    .live-chart svg {
+        height:40px
+    }
+    .stats-row {
+        margin-top:8px;
+        padding-top:9px
+    }
+    .stats-row>div {
+        gap:5px
+    }
+    .duration-toggle {
+        width:100%;
+        max-width:none;
+        margin-top:8px;
+        padding:7px 10px
+    }
+    .duration-toggle strong {
+        font-size:11px
+    }
+    .duration-toggle small {
+        font-size:9px
+    }
+    .test-actions .primary-button {
+        padding:10px 22px
+    }
+    .intro h1 {
+        font-size:clamp(28px,8vw,36px);
+        margin:7px 0
+    }
+    .intro .eyebrow {
+        font-size:8px
+    }
+    .lede {
+        display:none
+    }
+    .result-inner h2 {
+        font-size:40px
+    }
 }

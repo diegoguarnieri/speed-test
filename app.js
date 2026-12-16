@@ -11,8 +11,8 @@
     let sampleTimer;
     let sampleStarted = 0;
     let sampleDuration = 15;
-    let lastSampleBytes = 0;
-    let lastSampleAt = 0;
+    let sampleWindowSeconds = 0.3;
+    let byteHistory = [];
     let chartSamples = [];
 
     function getDeviceType() {
@@ -47,13 +47,15 @@
         $('chartArea').setAttribute('d', points.length ? `${line} L${lastX.toFixed(1)} ${height} L0 ${height} Z` : '');
     }
 
-    function startSpeedSampling(label, durationSeconds) {
+    // windowSeconds smooths the live rate. Mobile uploads count bytes only when a
+    // request completes, so they use a wider window to avoid a jagged 0/peak chart.
+    function startSpeedSampling(label, durationSeconds, windowSeconds = 0.3) {
         clearInterval(sampleTimer);
         phaseBytes = 0;
-        lastSampleBytes = 0;
         chartSamples = [];
         sampleStarted = performance.now();
-        lastSampleAt = sampleStarted;
+        byteHistory = [{ at: sampleStarted, bytes: 0 }];
+        sampleWindowSeconds = windowSeconds;
         sampleDuration = durationSeconds;
         chartSamples.push({ elapsed: 0, speed: 0 });
         $('liveChart').hidden = false;
@@ -65,11 +67,12 @@
         sampleTimer = setInterval(() => {
             const now = performance.now();
             const elapsed = Math.max(0.5, (now - sampleStarted) / 1000);
-            const sampleBytes = phaseBytes - lastSampleBytes;
-            const sampleSeconds = Math.max(0.01, (now - lastSampleAt) / 1000);
-            const instantMbps = sampleBytes * 8 / sampleSeconds / 1e6;
-            lastSampleBytes = phaseBytes;
-            lastSampleAt = now;
+            byteHistory.push({ at: now, bytes: phaseBytes });
+            // Keep the newest entry at least one window old as the rate baseline.
+            while (byteHistory.length > 2 && now - byteHistory[1].at >= sampleWindowSeconds * 1000 - 150) byteHistory.shift();
+            const base = byteHistory[0];
+            const sampleSeconds = Math.max(0.01, (now - base.at) / 1000);
+            const instantMbps = (phaseBytes - base.bytes) * 8 / sampleSeconds / 1e6;
             chartSamples.push({ elapsed: (now - sampleStarted) / 1000, speed: instantMbps });
             if (chartSamples.length > Math.ceil(sampleDuration / 0.3) + 1) chartSamples.shift();
             setSpeed(instantMbps);
@@ -132,10 +135,14 @@
             while (!stopping) {
                 const controller = new AbortController();
                 activeControllers.add(controller);
+                let reader;
+                // Some mobile WebKit builds keep a body stream open after abort; cancel it
+                // explicitly so the connection is released before the upload phase.
+                controller.signal.addEventListener('abort', () => reader?.cancel().catch(() => {}), { once: true });
                 try {
                     const response = await fetch(`${file}?sample=${Date.now()}-${requestIndex++}`, { cache: 'no-store', signal: controller.signal });
                     if (!response.ok) throw new Error(`Test file returned HTTP ${response.status}`);
-                    const reader = response.body?.getReader();
+                    reader = response.body?.getReader();
                     if (!reader) {
                         const data = await response.arrayBuffer();
                         bytes += data.byteLength;
@@ -178,13 +185,18 @@
         return new Promise((resolve, reject) => {
             const mobile = deviceType === 'mobile';
             const threadCount = mobile ? 3 : 6;
-            const uploadBytes = (extended ? 8 : 4) * 1024 * 1024 / (mobile ? 2 : 1);
+            // Mobile requests are smaller so completed requests arrive often enough
+            // to drive the live chart.
+            const uploadBytes = (extended ? 8 : 4) * 1024 * 1024 / (mobile ? 4 : 1);
+            // iOS WebKit reports the whole body as sent as soon as it is buffered, then
+            // goes quiet until the response. On mobile, count bytes only on completion.
+            const useProgress = !mobile;
             const payloads = Array.from({ length: threadCount }, () => {
                 const payload = new Uint8Array(uploadBytes);
                 for (let offset = 0; offset < payload.length; offset += 65536) {
                     crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, payload.length)));
                 }
-                return payload;
+                return new Blob([payload], { type: 'application/octet-stream' });
             });
             const started = performance.now();
             const durationMs = durationSeconds * 1000;
@@ -239,12 +251,7 @@
                 };
                 xhr.open('POST', '/upload');
                 xhr.setRequestHeader('Content-Type', 'application/octet-stream');
-                xhr.upload.onprogress = event => {
-                    $('testMetric').textContent = 'UPLOAD SPEED';
-                    status.textContent = 'MEASURING UPLOAD';
-                    $('speedSub').textContent = 'Upload speed';
-                    countSent(event.loaded);
-                };
+                if (useProgress) xhr.upload.onprogress = event => countSent(event.loaded);
                 xhr.onerror = () => fail(new Error('Upload failed. Check the Nginx upload endpoint.'));
                 xhr.ontimeout = () => fail(new Error('Upload timed out before the server confirmed the request.'));
                 xhr.onabort = () => {
@@ -254,8 +261,8 @@
                 xhr.onload = () => {
                     activeXhrs.delete(xhr);
                     if (xhr.status < 200 || xhr.status >= 300) return fail(new Error(`Upload endpoint returned HTTP ${xhr.status}`));
-                    bytes += payload.byteLength;
-                    countSent(payload.byteLength);
+                    bytes += payload.size;
+                    countSent(payload.size);
                     if (stopping) {
                         if (activeXhrs.size === 0) finish();
                     } else if (performance.now() - started >= durationMs) stop();
@@ -308,16 +315,20 @@
             startSpeedSampling('DOWNLOAD SPEED', durationSeconds);
             const download = await timedDownload(durationSeconds);
             stopSpeedSampling();
+            // Give the browser a moment to close download connections before uploading.
+            await new Promise(resolve => setTimeout(resolve, 300));
             const totalBytes = download.bytes;
             const totalSeconds = download.seconds;
             const final = totalBytes * 8 / totalSeconds / 1e6;
             setSpeed(final);
+            $('testMetric').textContent = 'UPLOAD SPEED';
             status.textContent = 'MEASURING UPLOAD';
             $('speedSub').textContent = 'Upload speed';
             $('progressBar').style.width = '0%';
-            startSpeedSampling('UPLOAD SPEED', durationSeconds);
+            startSpeedSampling('UPLOAD SPEED', durationSeconds, deviceType === 'mobile' ? 1.5 : 0.3);
             const upload = await timedUpload(durationSeconds, extended, deviceType);
             stopSpeedSampling();
+            if (upload.bytes === 0) throw new Error('No upload request finished. The upload may be blocked or too slow to measure.');
             const uploadMbps = upload.bytes * 8 / upload.seconds / 1e6;
             $('uploadPreview').textContent = `${format(uploadMbps)} Mbps`;
             setSpeed(uploadMbps);
